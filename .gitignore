@@ -1,0 +1,13 @@
+# read-only upstream clone (github.com/pierard/cvpr-2026-optimal-tradeoff-precision-recall)
+upstream/
+
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# plain copies made only so the upstream notebook can be executed; the executed outputs are kept
+results/*/upstream_exec/code_for_finite_sets_of_performances.ipynb
+results/*/upstream_exec/data/

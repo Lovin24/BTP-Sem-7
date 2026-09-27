@@ -1,0 +1,19 @@
+# Python 3.12.10 (installed via the Windows Python install manager: `pymanager install 3.12`)
+# Setup:
+#   pymanager exec -V:3.12 -m venv .venv
+#   .venv/Scripts/python -m pip install -r requirements.txt
+# Upstream notebook needs: numpy scipy pandas matplotlib scikit-learn tqdm ipython (+ jupyter to run it)
+numpy==2.5.3
+scipy==1.18.1
+pandas==3.0.6
+matplotlib==3.11.2
+scikit-learn==1.9.1
+tqdm==4.70.1
+ipython==9.17.1
+ipykernel==7.3.0
+jupyter==1.1.1
+nbconvert==7.17.1
+pytest==9.1.1
+pypdf==6.19.0
+# our package (src/btp), editable
+-e .
