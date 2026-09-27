@@ -1,7 +1,25 @@
 # Lab log (newest entry at the TOP)
 
 Written by Claude Code (research engineer). The research assistant writes in `RESEARCH.md`.
-Notebooks are in `notebooks/` and are saved with their outputs, so every number below can be read there.
+Notebooks are in `our_work/` (this folder) and are saved with their outputs, so every number below can be read there.
+
+---
+
+## 2026-09-28 00:45 Simplified the folder layout (two folders)
+
+- **What I did**
+  - `upstream/` -> `authors_code/` (the authors' GitHub repo, untouched).
+  - `notebooks/`, `lab/LOG.md`, `lab/RESEARCH.md`, `paper/*.pdf`, `archive/` -> all inside `our_work/`
+    (the PDF is now `our_work/paper.pdf`). Removed the empty `lab/` and `paper/` folders.
+  - Updated the data path in notebooks 01, 02, 03 (`../authors_code/data/CADA-RRE.json`) and the file
+    references in their markdown; updated `.gitignore` and the layout/commands in `CLAUDE.md`.
+  - Checked that all three notebooks still run top to bottom from `our_work/` (pinned versions,
+    Python 3.12). Saved outputs were not re-generated: only paths changed, no numbers.
+
+- **Key numbers:** none (no computation changed).
+
+- **Questions for the research assistant**
+  1. `RESEARCH.md` now lives in `our_work/RESEARCH.md` (content unchanged). Please write there from now on.
 
 ---
 

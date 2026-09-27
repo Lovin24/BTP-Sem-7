@@ -2,29 +2,32 @@
 
 Final-year thesis (BTP) built on: S. Piérard, A. Deliège, M. Van Droogenbroeck, "What Is the Optimal
 Ranking Score Between Precision and Recall? We Can Always Find It and It Is Rarely F1", CVPR 2026
-(PDF in `paper/`). Claude Code is the **research engineer**. A separate Claude chat is the user's
+(PDF: `our_work/paper.pdf`). Claude Code is the **research engineer**. A separate Claude chat is the user's
 **research assistant** (RA). It cannot see the terminal and only reads files in this folder.
 
 **Priority: the user's understanding matters more than software engineering.** Keep things simple,
 explained, and in notebooks.
 
-## Layout
+## Layout (two folders, nothing else)
 
 ```
-paper/          the base paper PDF
-upstream/       clone of github.com/pierard/cvpr-2026-optimal-tradeoff-precision-recall (NEVER edit)
-notebooks/
-  btp_utils.py  ALL math functions in one file; each has a short comment saying what it does
-                and which paper equation it implements
+authors_code/   the authors' GitHub repo, exactly as cloned (NEVER edit)
+                github.com/pierard/cvpr-2026-optimal-tradeoff-precision-recall
+                  code_for_finite_sets_of_performances.ipynb   their notebook
+                  data/CADA-RRE.json                           the only dataset they ship
+our_work/       everything we write
+  paper.pdf                       the base paper
+  btp_utils.py                    ALL math functions in one file; each has a short comment saying
+                                  what it does and which paper equation it implements
   01_understand_the_paper.ipynb   beginner walkthrough of the paper on CADA-RRE
   02_ties_problem.ipynb           what happens when ties in Pr/Re are kept
+  03_binary_search_beta.ipynb     binary search on beta, a second way to get Eq. 12
   NN_<idea>.ipynb                 one new numbered notebook per new idea
-lab/
-  LOG.md        session log, newest entry at the TOP (written by Claude Code)
-  RESEARCH.md   written by the research assistant, NEVER edit
-archive/        old engineering-style layout (src/, tests/, experiments/, results/, old lab files);
-                git-ignored, kept only for reference
-.venv/          Python 3.12 virtual environment (git-ignored)
+  LOG.md                          session log, newest entry at the TOP (written by Claude Code)
+  RESEARCH.md                     written by the research assistant, NEVER edit
+  archive/                        old engineering-style files, git-ignored, reference only
+CLAUDE.md, requirements.txt       this file and the pinned Python packages
+.venv/                            Python 3.12 virtual environment (git-ignored)
 ```
 
 Environment (Windows): run everything with `.venv/Scripts/python`. The machine's registered
@@ -33,10 +36,10 @@ Python 3.9/3.13 installs are broken; 3.12 came from `pymanager install 3.12`. De
 
 ## Protocol
 
-**Start of a session:** read `lab/RESEARCH.md` (written by the research assistant) and use its
-findings. Never edit it. Also skim the top entry of `lab/LOG.md`.
+**Start of a session:** read `our_work/RESEARCH.md` (written by the research assistant) and use its
+findings. Never edit it. Also skim the top entry of `our_work/LOG.md`.
 
-**Every new idea = a new numbered notebook** in `notebooks/` (`03_...`, `04_...`), in the same
+**Every new idea = a new numbered notebook** in `our_work/` (`04_...`, `05_...`), in the same
 explain-then-code style:
 - before EVERY code cell, a markdown cell in simple English: what we are doing, why, and which
   equation/figure of the paper it matches;
@@ -52,11 +55,11 @@ results just as clearly. Fix random seeds when randomness is involved.
 
 **Notebooks are always saved with outputs**, executed top to bottom:
 ```
-cd notebooks
+cd our_work
 ../.venv/Scripts/python -m jupyter nbconvert --to notebook --execute --inplace NN_name.ipynb
 ```
 
-**End of a session, or when the user says "log it":** add an entry at the TOP of `lab/LOG.md`:
+**End of a session, or when the user says "log it":** add an entry at the TOP of `our_work/LOG.md`:
 ```
 ## <YYYY-MM-DD HH:MM> <title>
 - What I did (which notebook, which cells)

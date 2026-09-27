@@ -1,5 +1,5 @@
-# read-only upstream clone (github.com/pierard/cvpr-2026-optimal-tradeoff-precision-recall)
-upstream/
+# the authors' GitHub repo, read-only (github.com/pierard/cvpr-2026-optimal-tradeoff-precision-recall)
+authors_code/
 
 .venv/
 archive/
