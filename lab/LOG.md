@@ -5,6 +5,68 @@ Notebooks are in `notebooks/` and are saved with their outputs, so every number 
 
 ---
 
+## 2026-09-27 17:45 Notebook 03: binary search on beta (a second way to get Eq. 12)
+
+- **What I did**
+  - The user's idea: instead of computing every swap point and taking the median (Eqs. 11-12), binary search on
+    b = beta^2/(1+beta^2) in [0, 1] with the check "A(b) >= B(b)?", where A = # pairs where F_b disagrees with Pr
+    and B = # pairs where F_b disagrees with Re (Kendall counts, Eq. 5). It is monotone because each pair swaps
+    once and never swaps back (Eqs. 4-6).
+  - `btp_utils.py`, new section 9: `count_inversions` (merge sort, O(n log n)), `positions`, `f_from_b`,
+    `ranking_order`, `flips_from_pr_and_re`, `swaps_between`, `binary_search_b`,
+    `optimal_beta_sq_binary_search` (two searches, ">=" and ">", each snapped to the exact swap point of the last
+    pair left in [lo, hi]; m even -> average of the two, like np.median), and
+    `optimal_beta_sq_binary_search_exact` (ties kept, half-count, exact fractions; best of just-before / at /
+    just-after the crossing by Eq. 8).
+  - `03_binary_search_beta.ipynb`, laid out like the upstream notebook: 1-3 data (upstream cleaning),
+    4 Method 1 (Eq. 12), 5 Method 2 (check function, staircase plot of A and B, step-by-step trace),
+    6 both betas side by side + rankings, 7 F_beta curves with both answers, 8 four-baseline table + ours,
+    9 1000 random leaderboards (seed 0), 10 timing n = 100 to 30000, 11 ties kept (exact), 12 asserts (all pass),
+    13 summary.
+  - Executed with a Linux Python 3.10 env on the linked machine (this session cannot run the Windows `.venv`).
+    Re-run with `.venv/Scripts/python` to refresh the timings on Windows; all other outputs are deterministic.
+
+- **Key numbers**
+
+  CADA-RRE (upstream eps ties, 16 methods, m = 43):
+
+  | method | beta^2 | beta | O | work |
+  |---|---|---|---|---|
+  | Eq. 12 (paper) | 0.18181818181818374 | 0.4264 | 0.988 | 120 swap points + median |
+  | Binary search (ours) | 0.18181818181818374 (bit for bit) | 0.4264 | 0.988 | 2 x 49 checks |
+
+  | test | result |
+  |---|---|
+  | random family A (no ties), seed 0 | 494/494 bit-identical, mean 15.3 checks |
+  | random family B (small integer test sets, eps ties) | 482 identical, 6 equal up to rounding, 4 different |
+  | timing n = 10000 | Eq. 12 1.87 s, binary search 1.71 s (pure Python merge sort) |
+  | timing n = 30000 | binary search 6.4 s; Eq. 12 skipped (4.5e8 swap points in memory) |
+  | ties kept, exact (half-count) | Eq. 12: 2/11, split 21/26, O = 0.947. Binary search: 7/33, split 23.5/23.5, O = 1, in 7 checks |
+
+- **What it means**
+  - The binary search is a second, independent characterization of the same optimum. On tie-free data it gives
+    exactly Eq. 12's beta (by design, it is not a new beta).
+  - Speed does not matter at CADA-RRE / CDnet sizes; the O(n) memory matters only for very large leaderboards.
+  - Its real value: it targets the definition (Eqs. 8-9), not the median shortcut. (1) With ties kept it finds the
+    exact Eq. 8 minimum of notebook 02 (7/33), where Eq. 12 does not. (2) The 4 "different" random sets all have
+    spurious theta = 0 entries in Eq. 12's list: pairs tied in Pr are ordered like Re by the eps trick, but in floats
+    1/Pr_i - 1/Pr_j rounds to 0, so upstream's Eq. 11 code still reports a swap at theta = 0 and the median shifts.
+    The binary search is not affected (O_binary >= O_eq12 in all 4).
+  - Caveat: O evaluated exactly at a swap point is a knife edge (F ties decided by rounding), so two betas equal up
+    to rounding can show O values one pair apart.
+  - Note: on the linked-machine mount, git cannot delete its lock files without delete permission. A `git status`
+    left a stale `.git/index.lock`; it was removed after the user granted permission.
+
+- **Questions for the research assistant**
+  1. Is "median of theta = first b where A(b) >= B(b)" worth stating as a lemma in the thesis? Any prior work?
+  2. Under the half-count convention, is A(b) always non-decreasing and B(b) non-increasing (needed for the exact
+     version)? Is best-of-three always the exact minimum of Eq. 8?
+  3. Does the spurious theta = 0 effect of the eps trick change any of the paper's CDnet numbers? (We have no CDnet
+     confusion matrices yet.)
+  4. For a top-weighted version, the check only needs a weighted inversion count. Which weights?
+
+---
+
 ## 2026-09-27 12:35 Restructure to notebooks; walkthrough of the paper (01) and the ties problem (02)
 
 - **What I did**
