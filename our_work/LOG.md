@@ -5,6 +5,38 @@ Notebooks are in `our_work/` (this folder) and are saved with their outputs, so 
 
 ---
 
+## 2026-09-28 01:40 Notebook 03 rewritten: simple binary search that returns hi
+
+- **What I did**
+  - Rewrote `03_binary_search_beta.ipynb` to be readable in one pass (28 cells instead of 48):
+    1 data (CADA-RRE explained), 2 cleaning like the authors, 3 Pr vs Re disagree (m = 43 fights),
+    4 paper's method (swap points + median), 5 our method (check "A >= B?", a plain 100-step bisection
+    on b in [0, 1] that returns `hi`, a staircase picture), 6 compare b, rankings and O (paper's formula),
+    7 500 random leaderboards, 8 asserts, 9 summary.
+  - No more snapping to the exact swap point: `hi` itself is the answer. The check uses
+    `bu.flips_from_pr_and_re` (strict counts: a pair tied in F counts as still on precision's side), so `hi`
+    always lands just after the switching swap point, never on a knife-edge tie.
+  - Removed from notebook 03 (still in git history, commit 6b54789): the exact ties-kept search (7/33 vs 2/11),
+    the timing section and the eps-tie random family. Functions stay in `btp_utils.py`.
+
+- **Key numbers**
+
+  | | b | beta | A / B | O (paper's formula) |
+  |---|---|---|---|---|
+  | paper (Eq. 12) | 0.1538461538 | 0.4264 | 22 / 21 | 0.9884 |
+  | ours (return hi) | 0.1538461538 | 0.4264 | 22 / 21 | 0.9884 |
+
+  Rankings identical (0 pairs differ). Random (seed 0, 494 tie-free sets): best possible split in 494/494;
+  for even m, identical ranking to the paper in 253/253.
+
+- **What it means:** returning `hi` is correct for tie-free data (and for the authors' eps tie-breaking). With
+  ties kept and several pairs swapping at exactly the same beta, `hi` can overshoot; that case needs the exact
+  version (`bu.optimal_beta_sq_binary_search_exact`).
+
+- **Questions for the research assistant:** none new.
+
+---
+
 ## 2026-09-28 00:45 Simplified the folder layout (two folders)
 
 - **What I did**
