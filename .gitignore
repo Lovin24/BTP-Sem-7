@@ -1,9 +1,4 @@
-# the authors' GitHub repo, read-only (github.com/pierard/cvpr-2026-optimal-tradeoff-precision-recall)
 authors_code/
-
 .venv/
-archive/
-
 __pycache__/
-*.pyc
 .ipynb_checkpoints/
