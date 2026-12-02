@@ -1,0 +1,12 @@
+name,source,entries
+CADA-RRE,grand-challenge.org,29
+MOT15,motchallenge.net,110
+MOT16,motchallenge.net,177
+MOT17,motchallenge.net,219
+MOT20,motchallenge.net,116
+OpenML-bank-marketing,openml.org,36317
+OpenML-electricity,openml.org,73945
+OpenML-jm1,openml.org,12847
+OpenML-MagicTelescope,openml.org,58793
+OpenML-adult,openml.org,9452
+OpenML-nomao,openml.org,29390

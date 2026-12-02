@@ -1,0 +1,44 @@
+{
+ "fitted_slopes_uniform_n_from_2048": {
+  "closed_numpy": 1.9358603511986017,
+  "ours_numpy": 1.0934837150559766
+ },
+ "speedup_crossing_uniform": [
+  1448,
+  2048
+ ],
+ "largest_n": {
+  "closed_numpy": 32768,
+  "ours_numpy": 4194304
+ },
+ "failed": {
+  "uniform closed_python": [
+   23170,
+   "out of memory"
+  ],
+  "uniform closed_numpy": [
+   46341,
+   "out of memory"
+  ],
+  "anticorrelated closed_numpy": [
+   65536,
+   "out of memory"
+  ],
+  "clustered closed_numpy": [
+   65536,
+   "out of memory"
+  ],
+  "imbalanced closed_numpy": [
+   65536,
+   "out of memory"
+  ],
+  "correlated closed_numpy": [
+   262144,
+   "out of memory"
+  ],
+  "uniform ours_python": [
+   1048576,
+   "time limit"
+  ]
+ }
+}

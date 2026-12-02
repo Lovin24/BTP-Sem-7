@@ -1,4 +1,19 @@
+# local clone of the authors' repo (has its own .git); see README
 authors_code/
+# environments and caches
 .venv/
+venv/
 __pycache__/
 .ipynb_checkpoints/
+# files waiting to be deleted by hand
+_to_delete/
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.bbl
+*.blg
+*.toc
+*.synctex.gz
+.DS_Store
+Thumbs.db

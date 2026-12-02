@@ -1,0 +1,926 @@
+\documentclass[11pt,a4paper,oneside]{report}
+
+% ------------------------------------------------------------------
+% Packages
+% ------------------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[a4paper,left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{setspace}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cite}
+
+\setstretch{1.1}
+\setlength{\parskip}{0.3em}
+\setlist{itemsep=0.25em,topsep=0.4em}
+
+% ------------------------------------------------------------------
+% Details (edit here)
+% ------------------------------------------------------------------
+\newcommand{\projecttitle}{FINDING THE OPTIMAL TRADEOFF\\[0.3em] BETWEEN PRECISION AND RECALL\\[0.3em] FOR RANKING CLASSIFIERS}
+\newcommand{\supervisorname}{Ankush Jain}
+
+% ------------------------------------------------------------------
+% Chapter and section style
+% ------------------------------------------------------------------
+\titleformat{\chapter}[block]{\centering\bfseries\fontsize{24}{28}\selectfont}{\thechapter.}{0.5em}{}
+\titlespacing*{\chapter}{0pt}{0pt}{25pt}
+\titleformat{\section}{\bfseries\large}{\thesection}{1em}{}
+\titleformat{\subsection}{\bfseries\normalsize}{\thesubsection}{1em}{}
+
+\renewcommand{\thefigure}{\thechapter.\arabic{figure}}
+\renewcommand{\thetable}{\thechapter.\arabic{table}}
+\renewcommand{\theequation}{\thechapter.\arabic{equation}}
+
+% Table of contents style
+\renewcommand{\contentsname}{TABLE OF CONTENTS}
+\renewcommand{\cfttoctitlefont}{\hfill\bfseries\fontsize{24}{28}\selectfont}
+\renewcommand{\cftaftertoctitle}{\hfill\hfill\\[1.2em]\mbox{}\textbf{Title}\hfill\textbf{Page No.}}
+\renewcommand{\cftchapdotsep}{\cftdotsep}
+\renewcommand{\cftchapleader}{\bfseries\cftdotfill{\cftchapdotsep}}
+\setlength{\cftbeforechapskip}{0.5em}
+\setlength{\cftbeforetoctitleskip}{0pt}
+\setlength{\cftaftertoctitleskip}{0.8em}
+
+\renewcommand{\Pr}{\mathit{Pr}}
+\renewcommand{\Re}{\mathit{Re}}
+
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+
+\begin{document}
+
+% ==================================================================
+% Front page
+% ==================================================================
+\begin{titlepage}
+\centering
+\vspace*{0.3cm}
+\includegraphics[width=4.2cm]{figures/nsut_logo.png}\\[1.1cm]
+
+{\bfseries\fontsize{19}{24}\selectfont \projecttitle\par}
+\vspace{0.8cm}
+\rule{0.45\textwidth}{0.6pt}\\[0.8cm]
+
+{\itshape A B.Tech Project Report\\
+\small submitted in partial fulfilment of the requirements for the degree of\par}
+\vspace{0.4cm}
+{\bfseries\Large Bachelor of Technology\par}
+\vspace{0.7cm}
+{\bfseries Submitted by\par}
+\vspace{0.3cm}
+\begin{tabular}{p{6.2cm}l}
+\textbf{Name} & \textbf{Roll Number}\\[0.2em]
+Lakshay Tewtiya & 2023UCS1692\\
+Pulkit Chahar & 2023UCS1690\\
+Kushagra Saxena & 2023UCM2341\\
+\end{tabular}
+
+\vspace{1.2cm}
+\begin{tabular}{@{}c@{\hspace{2.2cm}}c@{}}
+\textbf{Under the supervision of} & \\[0.4em]
+{\large \supervisorname} & \rule{5cm}{0.5pt}\\
+Department of Computer Science & Signature of the Supervisor\\
+\end{tabular}
+
+\vfill
+{\bfseries Department of Computer Science\\
+Netaji Subhas University of Technology\\}
+Dwarka, New Delhi -- 110078\\[0.8em]
+2026
+\end{titlepage}
+
+% ==================================================================
+% Table of contents
+% ==================================================================
+\pagenumbering{roman}
+{\setstretch{1.0}\tableofcontents}
+\clearpage
+\pagenumbering{arabic}
+
+% ==================================================================
+\chapter{Introduction}
+% ==================================================================
+Almost every paper that proposes a new classifier ends with a table that ranks it against earlier
+methods, and most challenges and leaderboards publish a ranking of the submitted methods. For two-class
+problems the two most natural scores behind such a ranking are \emph{precision} $\Pr$, the probability
+that a sample predicted positive is really positive, and \emph{recall} $\Re$, the probability that a
+positive sample is detected. Both have a clear probabilistic meaning and both matter, but they often
+disagree: a method that predicts positive only when it is very sure has a high precision and a low
+recall, and a method that predicts positive very often has the opposite profile.
+
+Since a leaderboard needs a single ordering, the two scores are usually combined into one. The standard
+choice for more than forty years has been the F-score, the weighted harmonic mean of precision and
+recall \cite{vanrijsbergen1979,christen2023}:
+\begin{equation}
+F_\beta = \left( \frac{1-b}{\Pr} + \frac{b}{\Re} \right)^{-1}, \qquad b = \frac{\beta^2}{1+\beta^2} \in [0,1].
+\label{eq:fbeta}
+\end{equation}
+With $b=0$ we obtain $F_0=\Pr$, with $b=1$ we obtain $F_\infty=\Re$, and the ``balanced'' value $b=1/2$ gives
+the familiar $F_1$ score. Because $F_1$ is a mean of the two scores, it is widely assumed that ranking
+methods by $F_1$ gives a fair compromise between the ranking by precision and the ranking by recall.
+
+Our base paper, Pi\'erard, Deli\`ege and Van Droogenbroeck, \emph{``What Is the Optimal Ranking Score
+Between Precision and Recall? We Can Always Find It and It Is Rarely $F_1$''} (CVPR 2026) \cite{pierard2026},
+shows that this assumption is wrong in general. It looks at scores from the point of view of the
+\emph{rankings} they produce rather than their values, and measures the distance between rankings with
+Kendall's distance \cite{kendall1938}, i.e.\ the number of pairs of methods that two rankings put in
+opposite order. It proves that the rankings produced by all the $F_\beta$ scores lie on a shortest path
+between the precision ranking and the recall ranking, defines the optimal tradeoff as the ranking in the
+middle of that path, and gives a closed-form expression for the $\beta$ that produces it.
+
+In this project we study this problem in three steps:
+\begin{itemize}
+  \item \textbf{Reproduction.} We re-implement the paper's method from scratch and reproduce its results
+        on the CADA-RRE leaderboard \cite{cada2021}, the running example of the paper.
+  \item \textbf{Ties.} Real leaderboards are computed on small test sets, so many methods share the same
+        precision or recall. The paper assumes that there are no ties. We keep the ties, work with exact
+        fractions, and check whether the closed-form expression is still optimal.
+  \item \textbf{A new way to find the optimal $\beta$.} We propose a binary search over $b\in[0,1]$ that
+        only asks, at each step, whether the current $F_\beta$ ranking is already closer to recall than to
+        precision. It needs no swap points and no median, and it works directly from the definition of the
+        optimum.
+\end{itemize}
+
+The rest of this report is organised as follows. Chapter~2 explains the motivation and Chapter~3
+surveys related work. Chapter~4 states the problem, and Chapter~5 presents the objectives and the
+methodology, including the proposed binary search. Chapter~6 reports the results, Chapter~7 describes
+the simulation platform and its requirements, and Chapter~8 concludes and outlines the work planned for
+the rest of the project.
+
+% ==================================================================
+\chapter{Motivation}
+% ==================================================================
+\section{Rankings Decide What Gets Used}
+Leaderboards in challenges and comparison tables in papers decide which methods are published, reused and
+deployed. When two scores disagree, the way they are combined decides the winner. A combination that
+appears neutral but in practice reproduces one of the two scores can change the outcome of a comparison
+without this being noticed.
+
+\section{\texorpdfstring{A Mean of Values Is Not a Mean of Rankings}{A Mean of Values Is Not a Mean of Rankings}}
+For every single method, the value of $F_1$ lies between its precision and its recall. This says nothing
+about the ranking. On the CADA-RRE leaderboard used in this report, the $F_1$ ranking disagrees with the
+precision ranking on 38 pairs of methods and with the recall ranking on only 5 (Section~\ref{sec:repro}):
+$F_1$ ranks the methods almost exactly like recall and nearly ignores precision. The base paper reports the
+same effect on 53 background subtraction benchmarks, where the degree of optimality of $F_1$ goes down to
+about 52\% \cite{pierard2026}.
+
+\section{\texorpdfstring{The Right $\beta$ Depends on the Data}{The Right beta Depends on the Data}}
+Since $F_1$ is not a fair compromise in general, the weight $\beta$ has to be chosen for each set of
+methods. The paper shows that class priors alone are poor predictors of the optimal $\beta$
+\cite{pierard2026}, so it has to be computed from the performances themselves.
+
+\section{Real Leaderboards Have Ties}
+The CADA-RRE test set contains only 30 cases, so precision and recall take only a few possible values and
+many teams share them. The theory of the base paper assumes that no two methods get the same score, and
+its code breaks ties with a small perturbation. Whether the closed-form expression is still optimal when
+ties are kept has to be checked, not assumed.
+
+\section{Simpler and More General Tools}
+The closed form of the paper depends on a formula for the value of $\beta$ at which two methods swap
+places, which is specific to the $F_\beta$ family. A method that only needs to evaluate a score and count
+disagreements would be easier to explain, easier to check, and could be reused for other one-parameter
+families of scores. These observations motivate the work in this report.
+
+% ==================================================================
+\chapter{Literature Survey}
+% ==================================================================
+\section{Precision, Recall and the F-Score}
+The F-measure was introduced in information retrieval by van Rijsbergen \cite{vanrijsbergen1979} as a
+weighted harmonic mean of precision and recall, and it has since become the default summary score in
+classification, detection and segmentation. Christen, Hand and Kirielle \cite{christen2023} review its
+history, properties and criticisms in detail. Goutte and Gaussier \cite{goutte2005} give precision, recall
+and $F$ a probabilistic interpretation. Hand and Christen \cite{hand2018} show that the weight that $F$
+implicitly gives to precision and recall depends on the classifier itself, which makes comparisons between
+methods with $F$ questionable. Lipton, Elkan and Narayanaswamy \cite{lipton2014} study how to choose the
+decision threshold of a classifier to maximise $F_1$. All these works reason about the \emph{values} of
+the scores; none of them asks which $\beta$ gives a balanced \emph{ranking}.
+
+\section{Other Classification Scores}
+Many other scores exist for two-class classification, and several surveys compare them
+\cite{sokolova2009,powers2011,ferri2009}. Chicco and Jurman \cite{chicco2020} argue that the Matthews
+correlation coefficient is more informative than $F_1$ and accuracy. Davis and Goadrich
+\cite{davis2006} relate precision-recall curves to ROC curves, and Flach and Kull \cite{flach2015}
+propose precision-recall-gain curves. Flach \cite{flach2003} draws the isometrics of scores in ROC space and
+introduces the skew-insensitive version of $F_1$ (SIVF), which corresponds to $\beta^2 = \pi_-/\pi_+$
+for class priors $\pi_-$ and $\pi_+$. Ferri et al.\ \cite{ferri2009} compare scores through Pearson and
+Spearman correlations of their values.
+
+\section{Rankings and Rank Distances}
+Kendall's rank correlation $\tau$ \cite{kendall1938} and the associated Kendall distance count the pairs of
+items that two rankings order differently; Kendall also treated the case of tied ranks
+\cite{kendall1945}. If the items are listed in the order of the first ranking, the Kendall distance is
+simply the number of inversions in the order given by the second one, so it can be computed with the
+classical merge-sort inversion count in $O(n\log n)$ \cite{cormen2009}. Kemeny
+\cite{kemeny1959} proposed to aggregate several rankings by minimising the sum of distances to them, and the
+Fr\'echet mean \cite{frechet1948} and Karcher mean \cite{karcher1977} generalise the average to metric
+spaces and manifolds. For rankings where the top positions matter more, weighted variants such as the
+weighted $\tau$ of Vigna \cite{vigna2015} and rank-biased overlap \cite{webber2010} have been proposed.
+
+\section{Performance-Based Ranking}
+Pi\'erard et al.\ \cite{pierard2025} give axioms that a performance ordering must satisfy to be meaningful,
+and particularise the theory to two-class classification in the Tile \cite{tile2024} and in a guide to
+two-class performances \cite{halin2024}. The base paper \cite{pierard2026} builds on this theory. Its main
+results are:
+\begin{enumerate}
+  \item every $F_\beta$ leads to a meaningful ranking, and the $F_\beta$ rankings form a shortest path (in
+        Kendall distance) between the precision ranking and the recall ranking;
+  \item the optimal tradeoff is the $F_\beta$ that minimises the Fr\'echet variance, i.e.\ the one that is
+        equidistant from precision and recall;
+  \item the optimal $\beta^2$ is the median of the ``swap points'' at which pairs of methods exchange places;
+  \item a degree of optimality $\mathcal{O}$ measures how good a given $\beta$ is.
+\end{enumerate}
+The paper applies these tools to six case studies, including the CADA-RRE leaderboard
+\cite{cada2021} and the 53 videos of CDnet 2014 \cite{cdnet2014}, and shows that $F_1$ and SIVF can be far
+from optimal. It also proposes the heuristic $\beta^2 = \sum \mathit{FP} / \sum \mathit{FN}$.
+
+\section{Research Gap}
+Table~\ref{tab:gap} summarises the approaches above. Only the base paper looks for the $\beta$ that is
+optimal for ranking, and its solution assumes no ties and relies on a closed form for the swap points that
+exists only for $F_\beta$. This project reproduces it, checks the tie-free assumption on real data, and
+proposes a search that only needs the definition of the optimum.
+
+\begin{table}[H]
+\centering
+\caption{Summary of related approaches}
+\label{tab:gap}
+\small
+\begin{tabular}{lccccc}
+\toprule
+Approach & \shortstack{Looks at\\rankings} & \shortstack{Chooses $\beta$\\from data} & \shortstack{Kendall\\based} & \shortstack{Studies\\ties} & \shortstack{No closed\\form needed}\\
+\midrule
+$F_1$ \cite{vanrijsbergen1979} & -- & -- & -- & -- & --\\
+SIVF \cite{flach2003} & -- & priors only & -- & -- & --\\
+Threshold for max $F_1$ \cite{lipton2014} & -- & -- & -- & -- & --\\
+Score correlations \cite{ferri2009} & partly & -- & -- & -- & --\\
+Pi\'erard et al.\ \cite{pierard2026} & \checkmark & \checkmark & \checkmark & -- & --\\
+This project & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==================================================================
+\chapter{Problem Statement}
+% ==================================================================
+The problem addressed in this project is to find, for a given set of two-class classifiers, the weight $\beta$ of the F-score whose ranking is the
+optimal tradeoff between the ranking by precision and the ranking by recall. In addition, the project aims to reproduce the closed-form
+solution of the base paper, to check whether it remains optimal when tied scores are kept, and to design a
+simpler search procedure that finds the optimum directly from its definition.
+
+\section{Task Formulation}
+We are given $n$ methods, each described by its confusion matrix
+$(\mathit{TP}_i, \mathit{FP}_i, \mathit{FN}_i, \mathit{TN}_i)$ on the same test set. Every score $S$ induces a
+ranking of the methods. For two scores $S_1$ and $S_2$ we write $d(S_1,S_2)$ for the number of pairs
+$(i,j)$ that they order in opposite ways (Kendall distance before normalisation). The paper shows that for
+every $b$ \cite{pierard2026},
+\begin{equation}
+d(\Pr, \Re) = d(\Pr, F_b) + d(F_b, \Re),
+\label{eq:geodesic}
+\end{equation}
+so moving $b$ from 0 to 1 walks along a shortest path from the precision ranking to the recall ranking.
+Writing $m = d(\Pr,\Re)$ for the number of pairs on which precision and recall disagree, the optimal tradeoff is the $b^*$ such that
+\begin{equation}
+d(\Pr, F_{b^*}) = d(F_{b^*}, \Re) = \frac{m}{2},
+\label{eq:optimal}
+\end{equation}
+or as close to it as possible when $m$ is odd.
+
+\section{Objective and Constraints}
+The objective is to find $b^*$ (equivalently $\beta^*$) for any leaderboard. In addition:
+\begin{itemize}
+  \item \textbf{exact reproduction:} our implementation must give the same numbers as the authors' code on
+        CADA-RRE before any new idea is tested;
+  \item \textbf{same quality as the closed form:} the proposed search must reach the best possible split
+        of the $m$ disagreements whenever the closed form does;
+  \item \textbf{rigorous evaluation:} the proposed method is compared with the paper's method on the real
+        leaderboard and on many random leaderboards, and its limits are reported;
+  \item \textbf{simplicity:} the method should need nothing more than evaluating $F_b$ and counting
+        disagreements.
+\end{itemize}
+
+% ==================================================================
+\chapter{Objective and Methodology}
+% ==================================================================
+\section{Objectives}
+\begin{enumerate}
+  \item Re-implement the paper's method (Eqs.~11--16 of \cite{pierard2026}) and reproduce its results on
+        the CADA-RRE leaderboard.
+  \item Compare $F_1$, SIVF, the paper's heuristic and the optimal $\beta$ using the degree of optimality.
+  \item Analyse what happens to the optimal $\beta$ when tied precision or recall values are kept.
+  \item Propose and implement a binary search for the optimal $b$ and prove that it is correct.
+  \item Validate the binary search against the closed form on CADA-RRE and on random leaderboards.
+  \item Extend the search so that the ranking can lean towards precision or recall by a chosen amount.
+\end{enumerate}
+
+\section{Overview}
+Figure~\ref{fig:pipeline} shows the pipeline of the project.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=1.0cm, text width=2.6cm, font=\small},
+  arr/.style={-{Stealth[length=2.2mm]}, thick}]
+\node[box] (data) {Leaderboard\\(confusion\\matrices)};
+\node[box, right=0.6cm of data] (prre) {Precision and\\recall of every\\method};
+\node[box, right=0.6cm of prre] (clean) {Merge identical\\methods, handle\\ties};
+\node[box, above right=0.15cm and 0.6cm of clean] (paper) {Paper: swap\\points + median};
+\node[box, below right=0.15cm and 0.6cm of clean, fill=gray!12] (ours) {Ours: binary\\search on $b$};
+\node[box, below=1.5cm of prre, text width=3.2cm] (eval) {Optimal $F_\beta$ ranking,\\degree of optimality $\mathcal{O}$};
+\draw[arr] (data) -- (prre);
+\draw[arr] (prre) -- (clean);
+\draw[arr] (clean.east) -- (paper.west);
+\draw[arr] (clean.east) -- (ours.west);
+\draw[arr] (paper.east) -- ++(0.35,0) |- (eval.east);
+\draw[arr] (ours.east) -- ++(0.35,0) |- (eval.east);
+\end{tikzpicture}
+\caption{Pipeline of the project: from the leaderboard to the optimal $F_\beta$ ranking, with the paper's
+closed form and the proposed binary search as two ways of finding $\beta$}
+\label{fig:pipeline}
+\end{figure}
+
+\section{Dataset}
+We use the leaderboard of the CADA-RRE task (rupture risk estimation) of the MICCAI 2020 Cerebral Aneurysm
+Detection and Analysis challenge \cite{cada2021}, which is the running example of the base paper and is
+provided with the authors' code. Each of the 29 teams classifies the same 30 aneurysms as ruptured or not
+(11 positives, 19 negatives). Several teams have exactly the same precision and recall; as in the authors'
+code, identical points are merged, leaving $n=16$ distinct methods and $\binom{16}{2}=120$ pairs.
+
+\section{The Paper's Closed Form}
+Because $F_b$ is a harmonic mean, two methods $i$ and $j$ get the same $F_b$ for exactly one value of
+$\beta^2$ (if any), the \emph{swap point}
+\begin{equation}
+\theta_{ij} = -\,\frac{1/\Pr_i - 1/\Pr_j}{1/\Re_i - 1/\Re_j},
+\label{eq:swap}
+\end{equation}
+which is non-negative exactly when precision and recall order the pair differently. As $\beta$ grows,
+the ranking changes only at the swap points, one pair at a time. The paper therefore takes the optimal
+$\beta^2$ as the median of all non-negative swap points,
+\begin{equation}
+\beta^{*2} = \operatorname{median}\{\theta_{ij} : i<j,\ \theta_{ij}\ge 0\},
+\label{eq:median}
+\end{equation}
+so that half of the swaps have happened and half have not.
+
+\section{Degree of Optimality}
+For any $F_\beta$, the paper splits the pairs into three groups: pairs on which precision and recall agree
+(no choice to make), pairs where they disagree and $F_\beta$ decides like the optimal score, and pairs where
+they disagree and $F_\beta$ decides differently. With the Kendall correlations
+$\tau_1 = \tau(\Pr,F_\beta)$ and $\tau_2 = \tau(F_\beta,\Re)$,
+\begin{equation}
+p_{\text{agree}} = \frac{\tau_1+\tau_2}{2}, \qquad
+p_{\text{wrong}} = \frac{|\tau_1-\tau_2|}{4}, \qquad
+\mathcal{O} = 1 - \frac{p_{\text{wrong}}}{1-p_{\text{agree}}},
+\label{eq:opt}
+\end{equation}
+so $\mathcal{O}$ is the fraction of disagreements that $F_\beta$ resolves the same way as the optimal score. We
+compute $\mathcal{O}$ for $F_1$, for SIVF, for the heuristic
+$\beta^2 = \sum\mathit{FP}/\sum\mathit{FN}$ and for the optimal $\beta$.
+
+\section{Proposed Method: Binary Search on \texorpdfstring{$b$}{b}}
+\label{sec:bs}
+We propose to find $b^*$ directly from its definition (Eq.~\ref{eq:optimal}) instead of from the swap points. For
+any $b\in[0,1]$ define
+\begin{equation}
+A(b) = d(\Pr, F_b), \qquad B(b) = d(F_b, \Re).
+\end{equation}
+$A(b)$ measures how far we have moved away from the precision ranking and $B(b)$ how far we still are from
+the recall ranking. By Eq.~\ref{eq:geodesic}, $A(b)+B(b)=m$ for every $b$.
+
+\paragraph{Monotonicity.} From Eq.~\ref{eq:fbeta}, $1/F_b = (1-b)/\Pr + b/\Re$ is a \emph{linear}
+function of $b$. For two methods $i$ and $j$ the difference $1/F_b(i) - 1/F_b(j)$ is therefore also linear
+in $b$, so it changes sign at most once on $[0,1]$. A pair of methods can swap at most once and never swaps
+back. At $b=0$ every pair is ordered as by precision, so as $b$ increases pairs can only leave the
+precision order: $A(b)$ is non-decreasing and $B(b) = m - A(b)$ is non-increasing. It follows that the
+predicate
+\begin{equation}
+P(b):\quad A(b) \ge B(b)
+\end{equation}
+is false for small $b$ and true for all $b$ beyond some point, which is exactly the setting in which a
+binary search finds the first $b$ where the predicate becomes true.
+
+\paragraph{Algorithm.} We keep an interval $[\text{lo},\text{hi}]$ with $P(\text{lo})$ false and
+$P(\text{hi})$ true, starting from $[0,1]$ (precision and recall rankings), and halve it until it is
+shorter than a tolerance $\varepsilon$ (Algorithm~\ref{alg:bs}). The answer is $\text{hi}$, the first $b$ at
+which $F_b$ has moved at least as far from precision as it still is from recall.
+
+\begin{algorithm}[H]
+\caption{Binary search for the optimal $b$}
+\label{alg:bs}
+\begin{algorithmic}[1]
+\Require precision $\Pr_i$ and recall $\Re_i$ of the $n$ methods, tolerance $\varepsilon$
+\Ensure $b^*$ and $\beta^* = \sqrt{b^*/(1-b^*)}$
+\State $m \gets d(\Pr, \Re)$ \Comment{number of disagreements, computed once}
+\State $\text{lo} \gets 0$, \quad $\text{hi} \gets 1$
+\While{$\text{hi} - \text{lo} > \varepsilon$}
+  \State $\text{mid} \gets (\text{lo} + \text{hi})/2$
+  \State $F \gets F_{\text{mid}}(\Pr,\Re)$ \Comment{Eq.~\ref{eq:fbeta} for every method}
+  \State $A \gets \textsc{InversionCount}(F \text{ in precision order})$, \quad $B \gets m - A$
+  \If{$A \ge B$}
+    \State $\text{hi} \gets \text{mid}$ \Comment{already past the midpoint}
+  \Else
+    \State $\text{lo} \gets \text{mid}$
+  \EndIf
+\EndWhile
+\State \Return $b^* = \text{hi}$
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{The check function.} The only work inside the loop is computing $A = d(\Pr,F)$, and this is
+an inversion count. If the methods are listed in decreasing order of precision, every pair that $F$ orders
+the other way is an inversion in the sequence of $F$ values, so $A$ is the number of inversions of that
+sequence, which is exactly the Kendall distance between the two rankings. For example, if the precision
+order is $(M_1,M_2,M_3,M_4)$ and the $F$ values in that order are $(0.6, 0.8, 0.5, 0.7)$, the inversions are
+$(M_1,M_2)$, $(M_1,M_4)$ and $(M_3,M_4)$, so $A=3$. Since $A+B=m$ and $m$ is computed once, the check
+$A\ge B$ is the same as $A \ge m/2$ and needs only one inversion count per step. We count the inversions
+with the classical merge-sort method \cite{cormen2009}, which sorts the $F$ values and adds up, at every
+merge, how many elements of the left half are overtaken by an element of the right half. This takes
+$O(n\log n)$ time instead of the $O(n^2)$ of comparing every pair, and on all our tests it gave exactly the
+same count as the pairwise comparison.
+
+\paragraph{Cost.} The loop runs $\lceil \log_2(1/\varepsilon) \rceil$ times (40 for $\varepsilon=10^{-12}$),
+independently of $n$, and each step costs $O(n\log n)$. With $m$ counted once the same way and duplicates
+removed with a hash set in $O(n)$, the whole pipeline takes $O(n\log n\,\log(1/\varepsilon))$ time and $O(n)$
+memory, against $O(n^2)$ swap points and a median for the closed form. The binary search also has the following properties:
+\begin{itemize}
+  \item it needs no formula for the swap points, only the ability to evaluate a score and count
+        disagreements, so it applies to any one-parameter family whose rankings move monotonically from one
+        score to the other;
+  \item it searches in the bounded interval $b\in[0,1]$ and checks the definition of the optimum
+        (Eq.~\ref{eq:optimal}) directly at every step;
+  \item the target $m/2$ can be replaced by any fraction $\lambda m$, giving a ranking that leans towards
+        precision or recall by a chosen amount (Section~\ref{sec:lambda}).
+\end{itemize}
+
+\section{Favouring Precision or Recall}
+\label{sec:lambda}
+The optimal tradeoff treats precision and recall as equally important. In many applications they are not:
+one kind of error is much more expensive than the other. Choosing $\beta$ by hand does not express this well,
+because the effect of a given $\beta$ depends on the data. On CADA-RRE, for example, $\beta = 1$ ($F_1$)
+already resolves 38 of the 43 disagreements in favour of recall.
+
+We therefore generalise the check of Algorithm~\ref{alg:bs}. For a chosen $\lambda\in[0,1]$ we look for
+the first $b$ such that
+\begin{equation}
+A(b) \ge \lambda\, m,
+\label{eq:lambda}
+\end{equation}
+i.e.\ the ranking that resolves a share $\lambda$ of the disagreements in favour of recall. Since
+$A(b)$ is non-decreasing, the same binary search applies; only line~7 of Algorithm~\ref{alg:bs} changes. The
+parameter has a direct meaning that does not depend on the data: $\lambda = 0$ gives the precision
+ranking, $\lambda = 1$ the recall ranking and $\lambda = 1/2$ the optimal tradeoff of the paper. Values below
+$1/2$ lean towards precision and values above towards recall; for example, $\lambda = 0.75$ means ``when
+precision and recall disagree about two methods, follow recall in three cases out of four''.
+
+Table~\ref{tab:apps} gives simple examples of when each side should be favoured.
+
+\begin{table}[H]
+\centering
+\caption{Examples of applications that need to favour precision or recall}
+\label{tab:apps}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{6.2cm}}
+\toprule
+Favour & Example & Why\\
+\midrule
+Precision ($\lambda < 1/2$) & Spam filter & A legitimate e-mail sent to the spam folder may never be
+read; a missed spam message is only a minor inconvenience.\\ \addlinespace[3pt]
+& Top results of a search engine or recommender & Users only look at the first few results, so they
+must be relevant; missing some relevant items is acceptable.\\ \addlinespace[3pt]
+& Automatic blocking of user accounts or payments & A wrong block directly affects a legitimate user and
+there is no human review.\\
+\midrule
+Recall ($\lambda > 1/2$) & Medical screening (cancer, or aneurysm rupture risk
+as in CADA-RRE) & A missed patient may not be treated in time; a false alarm only leads to an extra test.\\ \addlinespace[3pt]
+& Fraud or intrusion alerts checked by an analyst & A human filters the false alarms, but a missed
+attack is not seen at all.\\ \addlinespace[3pt]
+& Defect detection in safety-critical parts & A defective part that passes can cause an accident; a
+good part rejected costs little.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Handling Ties}
+To study ties we compute precision, recall and $F_\beta$ with exact rational arithmetic (Python
+\texttt{fractions}), because floating point numbers can make two equal values look different. A pair
+that is tied by one score but not by the other counts as half a disagreement, following the usual
+treatment of ties in Kendall's $\tau$ \cite{kendall1945}. We then compare the $\beta^2$ given by the median
+rule with the $\beta^2$ that minimises $A^2+B^2$ over all swap points and the midpoints between them.
+
+\section{Evaluation Methodology}
+\begin{itemize}
+  \item \textbf{Reproduction and agreement:} $\beta^*$, $d(\Pr,\Re)$, the Kendall correlations and
+        $\mathcal{O}$ must match the authors' notebook, and the two methods must give the same ranking.
+  \item \textbf{Random leaderboards:} 200 leaderboards of 3 to 60 methods with uniformly drawn confusion
+        matrices (Dirichlet$(1,1,1,1)$, fixed seed). We check that the binary search reaches the best split,
+        $|A-B| = m \bmod 2$, and, for even $m$, the same ranking as Eq.~\ref{eq:median}.
+\end{itemize}
+
+% ==================================================================
+\chapter{Experiments and Results}
+% ==================================================================
+\section{Reproduction of the Paper on CADA-RRE}
+\label{sec:repro}
+On the 16 distinct methods, precision and recall disagree on $m = 43$ of the 120 pairs. Ranking by $F_1$
+gives $d(\Pr,F_1) = 38$ and $d(F_1,\Re) = 5$: the $F_1$ ranking is nearly identical to the recall ranking. There are 43
+non-negative swap points, and their median gives
+\[
+\beta^{*2} = 0.1818, \qquad \beta^* = 0.4264, \qquad b^* = 0.1538,
+\]
+the value reported in the paper (Fig.~3 of \cite{pierard2026}). Figure~\ref{fig:curves} shows the
+$F_\beta$ value of every method as a function of $b$: the optimal $b$ is far to the left of $F_1$ because
+most swaps happen at small $b$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/fbeta_curves.pdf}
+\caption{$F_\beta$ of the 16 CADA-RRE methods as a function of $b$. Gray vertical lines are the 43 swap
+points; half of them lie on each side of the optimal $b$ (green), while $F_1$ (dashed) is past most of them}
+\label{fig:curves}
+\end{figure}
+
+Table~\ref{tab:opt} compares four choices of $\beta$. Our numbers match the authors' notebook exactly. $F_1$
+resolves only 61.6\% of the disagreements in the same way as the optimal score, and SIVF, which is designed to be insensitive to
+the class priors, performs even worse, at 52.3\%. The heuristic of the paper reaches 70.9\%. The optimal $\beta$
+reaches $\mathcal{O} = 0.988$; since $m=43$ is odd, a perfect $21.5/21.5$ split is impossible and the best
+split $22/21$ gives exactly $\mathcal{O} = 1 - 1/(2\cdot 43) = 85/86 \approx 0.988$, the maximum possible.
+
+\begin{table}[H]
+\centering
+\caption{Choices of $\beta$ on CADA-RRE ($m=43$ disagreements)}
+\label{tab:opt}
+\begin{tabular}{lccccccc}
+\toprule
+Score & $\beta$ & $\tau(\Pr,F_\beta)$ & $\tau(F_\beta,\Re)$ & $A$ & $B$ & $\mathcal{O}$\\
+\midrule
+$F_1$ & 1.0000 & 0.3667 & 0.9167 & 38 & 5 & 0.6163\\
+SIVF & 1.3143 & 0.3000 & 0.9833 & 42 & 1 & 0.5233\\
+Heuristic (Eq.~22 of \cite{pierard2026}) & 0.7890 & 0.4333 & 0.8500 & 34 & 9 & 0.7093\\
+Optimal (Eq.~\ref{eq:median}) & 0.4264 & 0.6333 & 0.6500 & 22 & 21 & 0.9884\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{How the Ranking Changes}
+Table~\ref{tab:rank} lists the four rankings and Figure~\ref{fig:ranks} follows the rank of every method as
+$b$ grows. Method M12 has a perfect precision (no false positive) but detects only 2 of the 11 positives. It
+is first by precision, 7th by the optimal score, 11th by $F_1$ and 12th by recall: $F_1$ ranks it almost
+exactly as recall does. M7 is 2nd by precision, 6th by the optimal score and 9th by $F_1$. On the
+other side, M15 (high recall, lower precision) is 9th by precision, 5th by the optimal score and 3rd by
+$F_1$.
+
+\begin{table}[H]
+\centering
+\caption{Rankings of the 16 CADA-RRE methods by precision, optimal $F_\beta$, $F_1$ and recall}
+\label{tab:rank}
+\footnotesize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{l*{16}{c}}
+\toprule
+Rank & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 & 10 & 11 & 12 & 13 & 14 & 15 & 16\\
+\midrule
+$\Pr$ & M12 & M7 & M0 & M13 & M2 & M6 & M3 & M1 & M15 & M4 & M5 & M14 & M9 & M8 & M11 & M10\\
+Optimal & M0 & M13 & M6 & M3 & M15 & M7 & M12 & M4 & M1 & M2 & M9 & M8 & M5 & M14 & M11 & M10\\
+$F_1$ & M0 & M3 & M15 & M13 & M6 & M4 & M9 & M1 & M7 & M8 & M12 & M2 & M11 & M5 & M14 & M10\\
+$\Re$ & M0 & M3 & M15 & M6 & M4 & M13 & M9 & M1 & M8 & M7 & M11 & M12 & M2 & M5 & M14 & M10\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{figures/ranks.pdf}
+\caption{Rank of every method as a function of $b$ (rank 1 at the top). Three methods are highlighted; the
+green line is the optimal $b$ and the dashed line is $F_1$}
+\label{fig:ranks}
+\end{figure}
+
+\section{Binary Search on CADA-RRE}
+Table~\ref{tab:trace} shows the first steps of Algorithm~\ref{alg:bs}. The first probe is $F_1$ ($b=0.5$),
+where $A=38$ is much larger than $B=5$, so the search moves left. After five steps the interval already
+contains the optimum ($A=22$, $B=21$ at $b=0.156$). Steps 6 to 8 all give $19/24$ because no pair swaps
+between $b=0.1406$ and $b=0.1524$, so the search continues to move right until it reaches the swap point. After
+40 steps it returns
+\[
+b^* = 0.153846\ldots, \qquad \beta^* = 0.4264,
+\]
+the same value as the closed form up to the tolerance. The two resulting rankings differ on 0 pairs and
+have the same $\mathcal{O} = 0.9884$. Figure~\ref{fig:bs} shows $A(b)$ and $B(b)$ with the probes.
+
+\begin{table}[H]
+\centering
+\caption{First steps of the binary search on CADA-RRE}
+\label{tab:trace}
+\begin{tabular}{ccccc}
+\toprule
+Step & $b$ probed & $A$ & $B$ & Next interval\\
+\midrule
+1 & 0.500000 & 38 & 5 & left\\
+2 & 0.250000 & 29 & 14 & left\\
+3 & 0.125000 & 17 & 26 & right\\
+4 & 0.187500 & 25 & 18 & left\\
+5 & 0.156250 & 22 & 21 & left\\
+6 & 0.140625 & 19 & 24 & right\\
+7 & 0.148438 & 19 & 24 & right\\
+8 & 0.152344 & 19 & 24 & right\\
+\multicolumn{5}{c}{$\vdots$}\\
+40 & \multicolumn{4}{l}{\quad final: $b^* = 0.1538$, $\ \beta^* = 0.4264$, $\ A=22$, $B=21$}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/binary_search.pdf}
+\caption{$A(b)$ (disagreements with precision) and $B(b)$ (disagreements with recall) on CADA-RRE. $A$ only
+goes up and $B$ only goes down, so the crossing can be found by binary search. Triangles mark the first six
+probes}
+\label{fig:bs}
+\end{figure}
+
+\section{Random Leaderboards}
+Of the 200 random leaderboards, one had no pair on which precision and recall disagree, so it
+was excluded. On the remaining 199, the binary search always reached the best possible split
+($|A-B| = 0$ when $m$ is even and $1$ when $m$ is odd). In the 94 cases where $m$ is even, the ranking it
+produced was identical to the ranking of the closed form (Table~\ref{tab:random}).
+
+\begin{table}[H]
+\centering
+\caption{Binary search against the closed form on random leaderboards (3 to 60 methods)}
+\label{tab:random}
+\begin{tabular}{lc}
+\toprule
+Check & Result\\
+\midrule
+Leaderboards tested (with at least one disagreement) & 199\\
+Inversion count equal to the pairwise count & 199 / 199\\
+Best possible split reached by the binary search & 199 / 199\\
+Leaderboards with an even number of disagreements & 94\\
+Same ranking as Eq.~\ref{eq:median} (even case) & 94 / 94\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Leaning Towards Precision or Recall}
+Table~\ref{tab:lambdares} shows the rankings obtained on CADA-RRE with the generalised check
+(Eq.~\ref{eq:lambda}) for five values of $\lambda$. The value $\lambda = 1$ gives $\beta = 1.508$, the
+smallest $\beta$ whose ranking is identical to the recall ranking, which is the same value reported in
+Fig.~3a of the paper \cite{pierard2026}. Method M12 (perfect precision, low recall) moves smoothly from rank 1
+to rank 12 as $\lambda$ goes from 0 to 1, so $\lambda$ gives direct control over how much a high-precision,
+low-recall method is rewarded. For comparison, $F_1$ corresponds to $\lambda \approx 38/43 = 0.88$ on this
+leaderboard.
+
+\begin{table}[H]
+\centering
+\caption{Rankings on CADA-RRE for different shares $\lambda$ of the disagreements resolved in favour of recall}
+\label{tab:lambdares}
+\begin{tabular}{cccccll}
+\toprule
+$\lambda$ & $b$ & $\beta$ & $A$ & $B$ & Top 3 & Rank of M12\\
+\midrule
+0 (precision) & 0.0000 & 0.0000 & 0 & 43 & M12, M7, M0 & 1\\
+0.25 & 0.0833 & 0.3015 & 14 & 29 & M0, M12, M13 & 2\\
+0.50 (optimal) & 0.1538 & 0.4264 & 22 & 21 & M0, M13, M6 & 7\\
+0.75 & 0.3654 & 0.7588 & 33 & 10 & M0, M3, M13 & 11\\
+1 (recall) & 0.6944 & 1.5076 & 43 & 0 & M0, M3, M15 & 12\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For $\lambda = 0.25$ the target is $10.75$ disagreements, but $A$ increases from 9 to 14 at $b = 0.0833$
+because five pairs swap at that value simultaneously, so the closest achievable ranking resolves 14
+disagreements in favour of recall.
+
+\section{Effect of Ties}
+With exact fractions, one pair of the 16 methods is tied in precision and seven pairs are tied in recall, so
+the distance becomes $d(\Pr,\Re) = 47$ (tied pairs count one half). Table~\ref{tab:ties} compares the
+median rule with an exhaustive search over all candidate values.
+
+\begin{table}[H]
+\centering
+\caption{Optimal $\beta^2$ on CADA-RRE when ties are kept ($d(\Pr,\Re)=47$)}
+\label{tab:ties}
+\begin{tabular}{lccc}
+\toprule
+Method & $\beta^2$ & $A$ & $B$\\
+\midrule
+Median of swap points (Eq.~\ref{eq:median}) & $2/11 \approx 0.182$ & 21.0 & 26.0\\
+Exhaustive search over candidates & $7/33 \approx 0.212$ & 23.5 & 23.5\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+With ties the median rule is no longer optimal. The median treats every swap point as one step along the
+path, but here several pairs swap at exactly the same $\beta$ (three pairs at $\beta^2 = 2/11$ and two at
+$7/33$), and the seven pairs tied in recall never swap and count one half on both sides. The median falls
+exactly on the triple swap point $2/11$, where it gives a $21/26$ split, while $\beta^2 = 7/33$ gives a
+perfect $23.5/23.5$ split. The binary search has the same weakness in its current form: when several pairs
+swap at the same $b$, the first $b$ with $A \ge B$ lies after all of them and can miss the perfect split.
+Handling this case is part of the future work.
+
+% ==================================================================
+\chapter{Simulation Platform and Requirements}
+% ==================================================================
+\section{Implementation}
+All experiments are implemented in Python using Jupyter notebooks, with a small module of helper functions
+for loading the data, computing precision, recall and $F_\beta$, counting disagreements (both pairwise and
+with the merge-sort inversion count), computing swap points and the degree of optimality, and handling ties.
+The authors' public code \cite{pierard2026} is used only as a reference for the data and for verifying our
+results.
+
+\section{Software Requirements}
+\begin{table}[H]
+\centering
+\caption{Software used}
+\label{tab:software}
+\begin{tabular}{ll}
+\toprule
+Purpose & Software\\
+\midrule
+Language & Python 3.12\\
+Numerical computation & NumPy 2.5 \cite{numpy2020}, Python \texttt{fractions} (exact arithmetic)\\
+Tables & pandas 3.0 \cite{pandas2010}\\
+Plots & Matplotlib 3.11 \cite{matplotlib2007}\\
+Environment & Jupyter Lab, Python virtual environment (\texttt{venv})\\
+Operating system & Windows\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Hardware Requirements}
+The project needs no special hardware. All notebooks run on an ordinary laptop CPU in a few seconds; the
+most expensive part, the 200 random leaderboards, takes about one second. No GPU is needed.
+
+\section{Reproducibility}
+The CADA-RRE data is public and distributed with the authors' code. All package versions are fixed, the
+random leaderboards use a fixed seed, and every number in this report is generated by our code.
+
+% ==================================================================
+\chapter{Conclusion}
+% ==================================================================
+This project studies how to combine precision and recall into a single ranking of classifiers. Following
+Pi\'erard et al.\ \cite{pierard2026}, we look at the rankings produced by the $F_\beta$ scores and define the
+optimal tradeoff as the $F_\beta$ ranking that is equally far, in Kendall distance, from the precision
+ranking and the recall ranking. The work so far gives the following results:
+\begin{itemize}
+  \item We reproduced the paper on the CADA-RRE leaderboard: optimal $\beta = 0.426$, degree of optimality
+        0.988 for the optimal score against 0.616 for $F_1$, 0.523 for SIVF and 0.709 for the heuristic,
+        exactly as in the authors' code.
+  \item $F_1$ disagrees with precision on 38 pairs and with recall on only 5, so on this leaderboard it
+        produces essentially the recall ranking.
+  \item We proposed a binary search on $b = \beta^2/(1+\beta^2)$ that finds the optimum using only the
+        question ``is $A \ge B$?''. Its correctness follows from the fact that $1/F_b$ is linear in $b$, so
+        each pair swaps at most once. It gives the same $\beta$, the same ranking and the same
+        $\mathcal{O}$ as the closed form on CADA-RRE, and the best possible split on 199 of 199 random
+        leaderboards.
+  \item Replacing the target $m/2$ by $\lambda m$ lets the user choose the share of disagreements
+        resolved in favour of recall. On CADA-RRE, $\lambda=1$ gives $\beta = 1.508$, matching the paper, and the rank of the
+        high-precision method M12 moves from 1 to 12 as $\lambda$ goes from 0 to 1.
+  \item When ties are kept, the closed form is no longer optimal on CADA-RRE ($\beta^2=2/11$ with a
+        $21/26$ split against $7/33$ with a perfect $23.5/23.5$ split), because several pairs swap at the
+        same value of $\beta$.
+\end{itemize}
+
+\paragraph{Limitations.} All results so far use one real leaderboard and randomly generated ones. The
+binary search, like the closed form, can miss the perfect split when several pairs swap at the same
+$\beta$.
+
+\paragraph{Future work.} For the rest of the project we plan to:
+\begin{itemize}
+  \item study how to choose $\lambda$ from the costs of false positives and false negatives in a given
+        application, and compare the $\lambda$-rankings with fixed choices such as $F_{0.5}$ and $F_2$;
+  \item test the search on much larger leaderboards, with thousands of methods;
+  \item make the binary search tie-aware, by checking both sides of a group of simultaneous swaps and
+        working in exact arithmetic;
+  \item evaluate both methods on more real leaderboards, including the 53 videos of CDnet 2014
+        \cite{cdnet2014} used in the paper;
+  \item apply the binary search to other one-parameter families of scores for which no closed form for the
+        swap points is known, and to top-weighted rank distances \cite{vigna2015,webber2010}, where
+        disagreements near the top of the leaderboard matter more.
+\end{itemize}
+
+% ==================================================================
+% References
+% ==================================================================
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{References}
+\renewcommand{\bibname}{References}
+\begin{thebibliography}{99}
+\small
+\setlength{\itemsep}{0.15em}
+
+\bibitem{pierard2026} S. Pi\'erard, A. Deli\`ege, and M. Van Droogenbroeck, ``What is the optimal ranking
+score between precision and recall? We can always find it and it is rarely $F_1$,'' in \emph{Proceedings of
+the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, 2026, pp. 9722--9731.
+
+\bibitem{vanrijsbergen1979} C. J. van Rijsbergen, \emph{Information Retrieval}, 2nd ed. London:
+Butterworths, 1979.
+
+\bibitem{christen2023} P. Christen, D. J. Hand, and N. Kirielle, ``A review of the F-measure: Its history,
+properties, criticism, and alternatives,'' \emph{ACM Computing Surveys}, vol. 56, no. 3, pp. 1--24, 2023.
+
+\bibitem{goutte2005} C. Goutte and E. Gaussier, ``A probabilistic interpretation of precision, recall and
+F-score, with implication for evaluation,'' in \emph{Advances in Information Retrieval (ECIR)}, Springer,
+2005, pp. 345--359.
+
+\bibitem{hand2018} D. J. Hand and P. Christen, ``A note on using the F-measure for evaluating record linkage
+algorithms,'' \emph{Statistics and Computing}, vol. 28, no. 3, pp. 539--547, 2018.
+
+\bibitem{lipton2014} Z. C. Lipton, C. Elkan, and B. Narayanaswamy, ``Optimal thresholding of classifiers to
+maximize F1 measure,'' in \emph{Machine Learning and Knowledge Discovery in Databases (ECML PKDD)},
+Springer, 2014, pp. 225--239.
+
+\bibitem{sokolova2009} M. Sokolova and G. Lapalme, ``A systematic analysis of performance measures for
+classification tasks,'' \emph{Information Processing \& Management}, vol. 45, no. 4, pp. 427--437, 2009.
+
+\bibitem{powers2011} D. M. W. Powers, ``Evaluation: From precision, recall and F-measure to ROC,
+informedness, markedness \& correlation,'' \emph{Journal of Machine Learning Technologies}, vol. 2, no. 1,
+pp. 37--63, 2011.
+
+\bibitem{ferri2009} C. Ferri, J. Hern\'andez-Orallo, and R. Modroiu, ``An experimental comparison of
+performance measures for classification,'' \emph{Pattern Recognition Letters}, vol. 30, no. 1, pp. 27--38,
+2009.
+
+\bibitem{chicco2020} D. Chicco and G. Jurman, ``The advantages of the Matthews correlation coefficient (MCC)
+over F1 score and accuracy in binary classification evaluation,'' \emph{BMC Genomics}, vol. 21, article 6,
+2020.
+
+\bibitem{davis2006} J. Davis and M. Goadrich, ``The relationship between precision-recall and ROC curves,''
+in \emph{Proceedings of the 23rd International Conference on Machine Learning (ICML)}, 2006, pp. 233--240.
+
+\bibitem{flach2015} P. Flach and M. Kull, ``Precision-recall-gain curves: PR analysis done right,'' in
+\emph{Advances in Neural Information Processing Systems (NeurIPS)}, 2015, pp. 838--846.
+
+\bibitem{flach2003} P. A. Flach, ``The geometry of ROC space: Understanding machine learning metrics through
+ROC isometrics,'' in \emph{Proceedings of the 20th International Conference on Machine Learning (ICML)},
+2003, pp. 194--201.
+
+\bibitem{kendall1938} M. G. Kendall, ``A new measure of rank correlation,'' \emph{Biometrika}, vol. 30,
+no. 1/2, pp. 81--93, 1938.
+
+\bibitem{kendall1945} M. G. Kendall, ``The treatment of ties in ranking problems,'' \emph{Biometrika},
+vol. 33, no. 3, pp. 239--251, 1945.
+
+\bibitem{cormen2009} T. H. Cormen, C. E. Leiserson, R. L. Rivest, and C. Stein, \emph{Introduction to
+Algorithms}, 3rd ed. Cambridge, MA: MIT Press, 2009.
+
+\bibitem{kemeny1959} J. G. Kemeny, ``Mathematics without numbers,'' \emph{Daedalus}, vol. 88, no. 4,
+pp. 577--591, 1959.
+
+\bibitem{frechet1948} M. Fr\'echet, ``Les \'el\'ements al\'eatoires de nature quelconque dans un espace
+distanci\'e,'' \emph{Annales de l'Institut Henri Poincar\'e}, vol. 10, no. 4, pp. 215--310, 1948.
+
+\bibitem{karcher1977} H. Karcher, ``Riemannian center of mass and mollifier smoothing,''
+\emph{Communications on Pure and Applied Mathematics}, vol. 30, no. 5, pp. 509--541, 1977.
+
+\bibitem{vigna2015} S. Vigna, ``A weighted correlation index for rankings with ties,'' in
+\emph{Proceedings of the 24th International Conference on World Wide Web (WWW)}, 2015, pp. 1166--1176.
+
+\bibitem{webber2010} W. Webber, A. Moffat, and J. Zobel, ``A similarity measure for indefinite rankings,''
+\emph{ACM Transactions on Information Systems}, vol. 28, no. 4, article 20, 2010.
+
+\bibitem{pierard2025} S. Pi\'erard, A. Halin, A. Cioppa, A. Deli\`ege, and M. Van Droogenbroeck,
+``Foundations of the theory of performance-based ranking,'' in \emph{Proceedings of the IEEE/CVF Conference
+on Computer Vision and Pattern Recognition (CVPR)}, 2025, pp. 14293--14302.
+
+\bibitem{tile2024} S. Pi\'erard, A. Halin, A. Cioppa, A. Deli\`ege, and M. Van Droogenbroeck, ``The Tile: A
+2D map of ranking scores for two-class classification,'' arXiv preprint arXiv:2412.04309, 2024.
+
+\bibitem{halin2024} A. Halin, S. Pi\'erard, A. Cioppa, and M. Van Droogenbroeck, ``A hitchhiker's guide to
+understanding performances of two-class classifiers,'' arXiv preprint arXiv:2412.04377, 2024.
+
+\bibitem{cada2021} M. Ivantsits \emph{et al.}, ``Cerebral aneurysm detection and analysis challenge 2020
+(CADA),'' in \emph{International Workshop on Cerebral Aneurysm Detection (CADA)}, Springer, 2021,
+pp. 3--17.
+
+\bibitem{cdnet2014} Y. Wang, P.-M. Jodoin, F. Porikli, J. Konrad, Y. Benezeth, and P. Ishwar, ``CDnet 2014:
+An expanded change detection benchmark dataset,'' in \emph{IEEE Conference on Computer Vision and Pattern
+Recognition Workshops (CVPRW)}, 2014, pp. 393--400.
+
+\bibitem{numpy2020} C. R. Harris \emph{et al.}, ``Array programming with NumPy,'' \emph{Nature}, vol. 585,
+pp. 357--362, 2020.
+
+\bibitem{pandas2010} W. McKinney, ``Data structures for statistical computing in Python,'' in
+\emph{Proceedings of the 9th Python in Science Conference}, 2010, pp. 56--61.
+
+\bibitem{matplotlib2007} J. D. Hunter, ``Matplotlib: A 2D graphics environment,'' \emph{Computing in Science
+\& Engineering}, vol. 9, no. 3, pp. 90--95, 2007.
+
+\end{thebibliography}
+
+\end{document}

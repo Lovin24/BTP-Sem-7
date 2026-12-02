@@ -1,0 +1,630 @@
+% ==========================================================================================
+%  Finding the Best F-Score Between Precision and Recall in Quasi-Linear Time
+%  Two-column conference layout. Compile with: pdflatex main && pdflatex main
+%  Figures are in figures/ (made by experiments/code/make_figures.py).
+% ==========================================================================================
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{times}
+\usepackage[letterpaper,textwidth=6.875in,textheight=8.875in,top=1in,columnsep=0.3125in,headheight=0pt,headsep=0pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage[table]{xcolor}
+\definecolor{wintext}{RGB}{25,90,170}
+\usepackage[font=small,labelfont=bf,skip=4pt]{caption}
+\usepackage{algorithm}
+\usepackage[noend]{algpseudocode}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{xspace}
+\usepackage{graphicx}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[breaklinks=true,colorlinks,citecolor=linkblue,linkcolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[capitalise,nameinlink]{cleveref}
+\crefname{equation}{Eq.}{Eqs.}\Crefname{equation}{Eq.}{Eqs.}
+\crefname{table}{Table}{Tables}\Crefname{table}{Table}{Tables}
+\crefname{section}{Section}{Sections}\Crefname{section}{Section}{Sections}
+\crefname{algorithm}{Algorithm}{Algorithms}\Crefname{algorithm}{Algorithm}{Algorithms}
+\definecolor{linkblue}{rgb}{0.21,0.49,0.74}
+\definecolor{cBlue}{HTML}{2A78D6}
+\definecolor{cOrange}{HTML}{EB6834}
+\definecolor{cGreen}{HTML}{1BAF7A}
+\definecolor{cGray}{HTML}{9A9A9A}
+\newcommand{\ie}{\emph{i.e.}\@\xspace}
+\newcommand{\eg}{\emph{e.g.}\@\xspace}
+
+% ---- headings and spacing ----------------------------------------------------------------
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{8pt plus 2pt minus 2pt}{5pt plus 1pt}
+\titlespacing*{\subsection}{0pt}{6pt plus 2pt minus 1pt}{3pt plus 1pt}
+\setlength{\parindent}{1em}
+\setlist{itemsep=1pt,topsep=2pt,parsep=0pt,leftmargin=1.3em}
+\setlength{\textfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\abovedisplayskip}{4pt plus 1pt minus 1pt}
+\setlength{\belowdisplayskip}{4pt plus 1pt minus 1pt}
+\pagestyle{plain}
+
+
+% ---- notation (our own) --------------------------------------------------------------------
+% p_i, r_i     precision and recall of classifier c_i
+% w            weight given to recall, w = beta^2/(1+beta^2) in [0,1]
+% u_i, v_i     1/p_i and 1/r_i
+% rho_P, rho_R, rho_w   rankings by precision, by recall, by F_w
+% Delta(.,.)   number of pairwise disagreements between two rankings
+% K            number of conflicting pairs, Delta(rho_P, rho_R)
+% t_ij         crossing point of pair (i,j) in [0,1]
+% C(w)         Delta(rho_P, rho_w), the count function
+\newcommand{\Oh}{\mathcal{O}}
+\newcommand{\Dis}{\Delta}
+\newcommand{\rP}{\rho_{\mathrm{P}}}
+\newcommand{\rR}{\rho_{\mathrm{R}}}
+\newcommand{\rw}{\rho_{w}}
+\newcommand{\wstar}{w^{\star}}
+\newcommand{\Cset}{\mathcal{K}}
+\renewcommand{\algorithmicrequire}{\textbf{Input:}}
+\renewcommand{\algorithmicensure}{\textbf{Output:}}
+
+\begin{document}
+
+% ==========================================================================================
+\title{\vspace{-0.6em}\Large\bfseries Finding the Best F-Score Between Precision and Recall\\
+in Quasi-Linear Time\vspace{-0.2em}}
+\author{}
+\date{\vspace{-2.4em}}
+\maketitle
+
+% ==========================================================================================
+\begin{abstract}\itshape
+Ranking classification methods with a single score requires deciding how much weight to give to precision
+and how much to recall. A principled choice within the $F_\beta$ family is the $\beta$ whose ranking has as
+many pairwise disagreements with the ranking by precision as with the ranking by recall. This balanced $\beta$
+has a closed form, the median of the values at which two methods exchange positions, but evaluating it
+requires one value per pair of methods and therefore time and memory that grow as $n^2$ for $n$ methods. We
+show that these pairwise values never need to be computed. With $w=\beta^2/(1+\beta^2)$, we prove that the
+number of pairwise disagreements between the $F_\beta$ ranking and the precision ranking never decreases with
+$w$ and equals the number of swaps that have already occurred. The balanced $\beta$ is thus the point where
+this number reaches half of its final value, which we locate by a binary search on $w$ in which each step
+counts disagreements with merge sort. The resulting algorithm runs in $\Oh(n\log n)$ time for a fixed
+numerical precision and uses $\Oh(n)$ memory, the same order as sorting the methods once. It also computes
+rankings that favour recall or precision by any prescribed amount. On eleven published leaderboards, it returns the same ranking as the closed form on all of them. On the six
+large ones (8{,}375 to 44{,}361 methods) it is 3.7 to 12.8 times faster, and on the largest it uses 22\,MB of memory
+instead of 2\,GB. On the five small ones (at most 218 methods) it is slower by less than 4\,ms. On uniform random
+leaderboards it handles 4.2 million methods, while the closed form runs out of memory at 46{,}341 (3\,GB limit, since it stores all crossing points).
+\end{abstract}
+
+% ==========================================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Benchmarks and challenges in machine learning and computer vision compare methods through leaderboards. For
+two-class problems, the most widely reported scores are precision, the probability that a sample predicted as
+positive is actually positive, and recall, the probability that a positive sample is
+detected~\cite{goutte2005}. The two scores capture complementary types of error and often rank the same
+methods differently, yet a leaderboard needs a single order. The standard compromise is the F-score $F_\beta$,
+a weighted harmonic mean of precision and recall in which $\beta$ sets the relative importance of
+recall~\cite{vanrijsbergen1979,christen2023}. The customary choice $\beta=1$ is a convention, and depending on
+the data its ranking can lie much closer to the precision ranking than to the recall ranking, or the reverse.
+
+A principled alternative is to compare rankings directly, by counting the pairs of methods that two rankings
+order differently~\cite{kendall1938}, and to choose the $\beta$ whose ranking is equally far from the
+precision ranking and from the recall ranking. We call it the \emph{balanced ranking}. Pi\'erard
+\emph{et al.}~\cite{pierard2026} showed that its $\beta$ can be written in closed form as the median of the values
+at which two methods exchange positions (\cref{sec:background}). This expression, however, needs one value for every pair of methods that precision
+and recall order differently, and the number of such pairs grows quadratically with the number $n$ of
+methods. Time and memory therefore scale as $n^2$, which is negligible for a few dozen entries but limiting for
+thousands of configurations from a hyperparameter search, for large benchmarks, and for simulation studies.
+
+We show that the pairwise values never need to be listed. As the weight given to recall increases, the number
+of pairwise disagreements between the F-score ranking and the precision ranking only grows, and it equals the
+number of swaps that have occurred. The balanced ranking is reached when this number equals half of its final
+value. Since the number of disagreements between two rankings can be counted in $\Oh(n\log n)$ time with merge
+sort, a binary search on the weight finds the balanced ranking without computing any
+pairwise quantity. Our contributions are as follows:
+\begin{enumerate}
+\item We reduce the search for the balanced F-score ranking to a counting problem: we prove that the number of
+disagreements with the precision ranking is a non-decreasing step function of the recall weight that counts
+the swaps that have occurred, and that the balanced ranking is where it reaches half of its maximum
+(\cref{sec:theory}).
+\item We propose a binary search algorithm based on this property that never evaluates a pairwise quantity. It
+runs in $\Oh(n\log n)$ time for a fixed numerical precision with $\Oh(n)$ memory, against $\Oh(n^2\log n)$
+time and $\Oh(n^2)$ memory for the closed form, and its dependence on $n$ cannot be improved in the comparison
+model, \ie among algorithms that learn about the data only by comparing items two at a time
+(\cref{sec:complexity,sec:algorithm}).
+\item We generalize the balanced ranking to any trade-off between precision and recall. For a chosen
+$\lambda\in[0,1]$, we find the F-score ranking that sides with recall on a fraction $\lambda$ of the pairs where
+precision and recall disagree, and with precision on the rest. The case $\lambda=1/2$ is the balanced ranking.
+The cost is the same (\cref{sec:lambda}).
+\item We evaluate the method on eleven published leaderboards from three sources and on random leaderboards of
+up to 4.2 million methods, measuring time, memory and agreement with the closed form (\cref{sec:experiments}).
+\end{enumerate}
+
+% ==========================================================================================
+\section{Related Work}
+\label{sec:related}
+
+The history of the F-measure and its criticisms are reviewed in~\cite{christen2023}, and broader surveys of
+classification scores are given in~\cite{sokolova2009,powers2011,ferri2009}. Flach~\cite{flach2003} studied
+these scores through their isometrics in ROC space. The number of pairs that two rankings order differently
+is the basis of Kendall's rank correlation~\cite{kendall1938}. It can be
+computed in $\Oh(n\log n)$ time by counting inversions during a merge sort~\cite{cormen2009}.
+
+% ==========================================================================================
+\section{Background}
+\label{sec:background}
+
+\paragraph{Precision, recall and the F-score.} Consider $n$ classifiers (or methods) $c_1,\dots,c_n$ evaluated on the same
+test set. From its true positives $\mathit{TP}_i$, false positives $\mathit{FP}_i$ and false negatives
+$\mathit{FN}_i$, classifier $c_i$ has precision $p_i=\mathit{TP}_i/(\mathit{TP}_i+\mathit{FP}_i)$ and recall
+$r_i=\mathit{TP}_i/(\mathit{TP}_i+\mathit{FN}_i)$, with $\mathit{TP}_i>0$. For $\beta\ge0$,
+\begin{equation}
+\frac{1}{F_\beta(c_i)} = \frac{1-w}{p_i} + \frac{w}{r_i},\qquad w=\frac{\beta^2}{1+\beta^2}\in[0,1].
+\label{eq:fbeta}
+\end{equation}
+We call $w$ the \emph{recall weight}: $w=0$ gives precision, $w=1$ recall and $w=1/2$ gives $F_1$. We write
+$F_w$ for $F_\beta$ with this $w$, and $\rP$, $\rR$, $\rw$ for the rankings by precision, by recall and by
+$F_w$. To keep the analysis simple, we assume that no two classifiers have the same precision and no two have the
+same recall. Classifiers with identical precision and recall are counted as one.
+
+\paragraph{Disagreements between rankings.} For two rankings $\rho$ and $\rho'$ of the same classifiers, let
+$\Dis(\rho,\rho')$ be the number of \emph{pairwise disagreements}, \ie pairs of classifiers that they order
+differently~\cite{kendall1938}. It is also the smallest number of swaps of neighbouring classifiers that turns
+one ranking into the other. A pair is \emph{conflicting} if precision and recall order it differently; $\Cset$
+is the set of conflicting pairs and $K=|\Cset|=\Dis(\rP,\rR)$. If precision and recall order a pair in the same
+way, so does every F-score, since a weighted mean preserves any order on which both inputs agree. Each
+conflicting pair is therefore ordered against exactly one of the two scores, and
+\begin{equation}
+\Dis(\rP,\rw)+\Dis(\rw,\rR)=K\qquad\text{for every }w\in[0,1].
+\label{eq:split}
+\end{equation}
+
+\paragraph{The balanced ranking.} Pi\'erard \emph{et al.}~\cite{pierard2026} proposed to choose the F-score
+ranking that is equally distant from $\rP$ and $\rR$, \ie that minimizes
+\begin{equation}
+\Dis(\rP,\rw)^2+\Dis(\rw,\rR)^2 ,
+\label{eq:objective}
+\end{equation}
+and showed that it always exists. In our notation, the two classifiers of a conflicting pair $(i,j)$ obtain the
+same F-score at exactly one recall weight, their \emph{crossing point} $t_{ij}$ (\cref{eq:crossing} below), and
+the balanced ranking is obtained at
+\begin{equation}
+\wstar=\operatorname{median}\{\,t_{ij}\;:\;(i,j)\in\Cset\,\},
+\label{eq:median}
+\end{equation}
+with $\beta^\star=\sqrt{\wstar/(1-\wstar)}$.
+
+% ==========================================================================================
+\section{Why the Direct Approach Is Slow}
+\label{sec:complexity}
+
+\Cref{eq:median} suggests computing $t_{ij}$ for all $N=n(n-1)/2$ pairs, keeping the $K$ values of the
+conflicting pairs, and taking their median. This takes $\Oh(n^2)$ time, plus $\Oh(K\log K)$ for sorting (or $\Oh(K)$
+with a selection algorithm). The problem is that $K$ can be as large as $N$, and on typical leaderboards it grows
+like $n^2$. Any method that lists the crossing points therefore needs $\Omega(n^2)$ time, and $\Omega(n^2)$ memory if it
+stores them. Even a straightforward implementation that fills an $n\times n$ array of pairwise values needs memory
+proportional to $n^2$. To go faster, the crossing points must not be listed at all.
+
+% ==========================================================================================
+\section{Finding the Balanced Ranking by Counting Swaps}
+\label{sec:theory}
+
+We move from the precision ranking ($w=0$) to the recall ranking ($w=1$) by increasing $w$. Let $u_i=1/p_i$ and
+$v_i=1/r_i$. By \cref{eq:fbeta}, $1/F_\beta(c_i)=(1-w)\,u_i+w\,v_i$, so each classifier follows a straight line
+in $w$, and ranking by decreasing F-score is ranking by increasing $(1-w)u_i+wv_i$. We use $w$ instead of
+$\beta$ because it stays in $[0,1]$ and makes this dependence linear.
+
+\subsection{Each pair of classifiers swaps at most once}
+
+The order of $c_i$ and $c_j$ under weight $w$ is given by the sign of
+\begin{equation}
+h_{ij}(w)=(1-w)(u_i-u_j)+w\,(v_i-v_j),
+\label{eq:diff}
+\end{equation}
+a straight line whose sign at $w=0$ is the order by precision and at $w=1$ the order by recall. If the two signs
+agree, the line never changes sign and the pair is never swapped. Otherwise it crosses zero exactly once, at
+\begin{equation}
+t_{ij}=\frac{u_i-u_j}{(u_i-u_j)-(v_i-v_j)}\in(0,1),
+\label{eq:crossing}
+\end{equation}
+before which the pair is ordered as by precision and after which it is ordered as by recall. Thus every
+conflicting pair swaps exactly once, and no other pair ever swaps.
+
+\subsection{Counting the swaps without computing them}
+
+Let $C(w)=\Dis(\rP,\rw)$ be the number of disagreements between the F-score ranking and the precision ranking.
+By \cref{eq:split}, $\Dis(\rw,\rR)=K-C(w)$. A pair is ordered differently by precision and by $F_w$ exactly when
+it is conflicting and has already swapped, so for every $w$ that is not a crossing point,
+\begin{equation}
+C(w)=\#\{\,(i,j)\in\Cset : t_{ij}<w\,\}.
+\label{eq:counting}
+\end{equation}
+Hence $C$ starts at $0$, ends at $K$, never decreases, and increases by one at each crossing point. This is the
+central observation of the paper: $C(w)$ counts the crossing points below $w$, yet it is a disagreement count
+between two rankings and can be computed without knowing any crossing point (\cref{sec:algorithm}).
+
+\subsection{When is a ranking balanced?}
+
+By \cref{eq:split}, the objective \cref{eq:objective} equals $C^2+(K-C)^2$, which is smallest when $C$ and $K-C$
+are as close as possible. A ranking without ties is therefore balanced exactly when
+\begin{equation}
+C(w)=\tfrac{K}{2}\ \text{($K$ even)},\qquad C(w)=\tfrac{K\pm1}{2}\ \text{($K$ odd)}.
+\label{eq:threshold}
+\end{equation}
+A condition on all pairwise crossing points has become a condition on the single number $C(w)$. When $K$ is odd,
+an exact split is impossible: the median in \cref{eq:median} is then a crossing point at which one pair is tied,
+and the rankings on either side of it are both balanced.
+
+% ==========================================================================================
+\section{Computing the Balanced Ranking by Binary Search}
+\label{sec:algorithm}
+
+\subsection{Counting pairwise disagreements with merge sort}
+
+To compute $C(w)$, we list the classifiers from highest to lowest precision and write down their ranks under
+$F_w$. A pair that $F_w$ orders differently from precision appears in this list as an \emph{inversion}: a
+larger number placed before a smaller one. So $C(w)$ is the number of inversions of the list, which merge sort
+counts in $\Oh(n\log n)$ time~\cite{cormen2009}: whenever an element of the right half is placed
+before elements of the left half during a merge, it forms an inversion with each of them. For example, if
+the precision order is $(c_1,c_2,c_3,c_4)$ and the $F_w$ ranks in that order are $(3,1,4,2)$, the inversions
+are $(c_1,c_2)$, $(c_1,c_4)$ and $(c_3,c_4)$, so $C(w)=3$. The same procedure applied to the recall ranks gives
+$K$. \Cref{alg:merge} gives the procedure.
+
+\begin{algorithm}[!htb]
+\caption{Counting disagreements using merge sort}
+\label{alg:merge}
+\begin{algorithmic}[1]
+\Require list $a[1..m]$ of numbers
+\Ensure sorted list $M$ and the number $c$ of inversions of $a$ (each inversion is one disagreement)
+\Function{MergeCount}{$a$}
+  \If{$m \le 1$} \Return $(a, 0)$ \EndIf
+  \State $(L, c_L) \gets \textsc{MergeCount}(a[1..\lfloor m/2\rfloor])$
+  \State $(R, c_R) \gets \textsc{MergeCount}(a[\lfloor m/2\rfloor+1..m])$
+  \State $c \gets c_L + c_R$;\quad $i \gets 1$;\quad $j \gets 1$;\quad $M \gets \emptyset$
+  \While{$i \le |L|$ \textbf{and} $j \le |R|$}
+    \If{$L[i] \le R[j]$}
+      \State append $L[i]$ to $M$;\quad $i \gets i+1$
+    \Else
+      \State append $R[j]$ to $M$;\quad $j \gets j+1$
+      \State $c \gets c + (|L| - i + 1)$ \Comment{$R[j]$ precedes the remaining elements of $L$}
+    \EndIf
+  \EndWhile
+  \State append $L[i..|L|]$ and $R[j..|R|]$ to $M$
+  \State \Return $(M, c)$
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+Each level of the recursion does $\Oh(m)$ work and there are $\Oh(\log m)$ levels, which gives $\Oh(m\log m)$ time and
+$\Oh(m)$ memory. In \cref{alg:search}, $\textsc{Disagree}(\rho,\rho')$ applies \textsc{MergeCount} to the ranks
+that $\rho'$ gives to the classifiers listed in the order of $\rho$.
+
+\subsection{Binary search on the recall weight}
+
+Since $C(w)$ never decreases (\cref{eq:counting}), the balanced weight is the first point where $C(w)$ reaches
+$K/2$, and it can be found by halving the interval $[0,1]$ (\cref{alg:search}). At each step the algorithm
+computes $C$ at the midpoint and keeps the half that still contains the point where $C$ reaches $K/2$; the
+distance to recall is never needed, since it equals $K-C$. The search stops when the interval is not longer than a
+chosen precision $\varepsilon$, after $\lceil\log_2(1/\varepsilon)\rceil$ halvings; we use $\varepsilon=10^{-12}$,
+which takes 40. If other crossing points fall in this last interval, $C(hi)$ exceeds $\lceil K/2\rceil$ by
+their number; this only happens when several crossing points are within $\varepsilon$ of each other.
+
+\begin{algorithm}[!htb]
+\caption{Best F-score by binary search on the recall weight}
+\label{alg:search}
+\begin{algorithmic}[1]
+\Require precision $p_i$ and recall $r_i$ of $n$ classifiers; precision $\varepsilon$ of the search
+\Ensure the recall weight $\wstar$ and $\beta^\star$
+\State $K \gets \textsc{Disagree}(\rP,\rR)$
+\State $lo \gets 0$,\quad $hi \gets 1$
+\While{$hi - lo > \varepsilon$}
+  \State $w \gets (lo + hi)/2$
+  \State $C \gets \textsc{Disagree}(\rP, \rw)$
+  \If{$C \ge K/2$}
+     \State $hi \gets w$ \Comment{middle reached}
+  \Else
+     \State $lo \gets w$ \Comment{middle not reached}
+  \EndIf
+\EndWhile
+\State \Return $\wstar=hi$ and $\beta^\star = \sqrt{hi/(1-hi)}$
+\Statex \hrulefill
+\Statex \textsc{Disagree}$(\rho,\rho')$: number of pairwise disagreements between $\rho$ and $\rho'$,
+counted with \cref{alg:merge} in $\Oh(n\log n)$ time.
+\end{algorithmic}
+\end{algorithm}
+
+Let $t_{(k)}$ be the $k$-th smallest crossing point, with $k=\lceil K/2\rceil$. By \cref{eq:counting}, $C(w)\ge K/2$
+exactly when $w>t_{(k)}$, so the update rule keeps $lo\le t_{(k)}<hi$. At the end, $hi$ lies between $t_{(k)}$ and
+$t_{(k+1)}$, where $C(hi)=k$ satisfies \cref{eq:threshold}.
+
+When $K$ is even, \cref{eq:median} and our search return two points of the same interval
+$(t_{(K/2)},t_{(K/2+1)})$ and hence the \emph{same} ranking. When $K$ is odd, \cref{eq:median} returns a
+crossing point, where one pair is tied, and our search returns a point just after it; both rankings are
+balanced.
+
+\subsection{Complexity}
+\label{sec:cost}
+
+Computing $K$ costs one sort and one inversion count. The search makes $\lceil\log_2(1/\varepsilon)\rceil$ steps,
+each of which computes $(1-w)u_i+wv_i$ for all
+classifiers in $\Oh(n)$, sorts them in $\Oh(n\log n)$ and counts inversions in $\Oh(n\log n)$. The total time is
+\begin{equation}
+\Oh\big(n\log n\,\log(1/\varepsilon)\big),
+\label{eq:time}
+\end{equation}
+\ie $\Oh(n\log n)$ for a fixed precision $\varepsilon$. The number of steps depends neither on $n$ nor on $K$. The memory consists of a few arrays of length $n$ ($u$, $v$,
+the current scores, the precision order and a merge-sort buffer), \ie $\Oh(n)$; no pairwise quantity is ever
+stored. Finally, any algorithm that outputs the balanced ranking must output a sorted order of the $n$
+classifiers, which requires $\Omega(n\log n)$ comparisons, so, in the comparison model, the dependence on $n$ is optimal. This statement concerns $n$ only: the number of
+steps depends on the precision $\varepsilon$, not on $n$.
+\Cref{tab:complexity} compares the costs.
+
+\begin{table}[H]
+\centering
+\caption{Cost of finding the balanced F-score for $n$ classifiers with $K$ conflicting pairs ($K$ is up to
+$n(n-1)/2$). $\varepsilon$ is the precision of the search.}
+\label{tab:complexity}
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Method & Time & Memory \\
+\midrule
+Median, full matrix & $\Oh(n^2\log n)$ & $\Oh(n^2)$ \\
+Median, conflicting pairs & $\Oh(n^2\log n)$ & $\Oh(K)=\Oh(n^2)$ \\
+Binary search (ours) & $\Oh(n\log n\,\log\frac1\varepsilon)$ & $\Oh(n)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Choosing how much to favour recall}
+\label{sec:lambda}
+
+When one type of error costs more than the other, practitioners use $F_{0.5}$ or $F_2$, but the effect of a
+given $\beta$ depends on the data: on one dataset $\beta=1$ may resolve almost all conflicting pairs as recall
+does, and on another almost none. We therefore define, for $\lambda\in[0,1]$, the \emph{$\lambda$-ranking} as
+the F-score ranking with $C(w)=\lceil\lambda K\rceil$, which resolves a share $\lambda$ of the conflicting pairs
+as recall does and the rest as precision does. \Cref{alg:search} finds it by replacing the test $C\ge K/2$ with
+$C\ge\lambda K$, at the same cost. $\lambda=0$, $1/2$ and $1$ give the precision, balanced and recall rankings,
+and $\lambda=3/4$ has a direct meaning on any dataset: \emph{follow recall on three conflicting pairs out of
+four}.
+
+% ==========================================================================================
+\section{Experiments}
+\label{sec:experiments}
+
+\subsection{Setup}
+
+\paragraph{Published leaderboards.} We use eleven leaderboards built only from results published by their
+organizers. CADA-RRE~\cite{ivantsits2021} lists the 29 entries of a
+cerebral aneurysm detection challenge. The archived MOTChallenge results~\cite{dendorfer2021} give, for every
+tracker submitted to MOT15, MOT16, MOT17 and MOT20, the numbers of false positive and missed boxes on the whole
+test set; with the number of ground-truth boxes they give back the published precision and recall of every
+entry. OpenML~\cite{vanschoren2014} stores the evaluation of every run uploaded by its users. For six binary
+classification tasks (adult~\cite{kohavi1996}, jm1~\cite{promise2005}, bank-marketing~\cite{moro2014},
+nomao~\cite{candillier2012}, MagicTelescope~\cite{bock2004} and electricity~\cite{harries1999}, each with
+10-fold cross-validation), we retrieved all stored runs through the OpenML API and treated the minority class as
+positive. The confusion matrix of each run follows from its per-class recall and the known class sizes, and it
+reproduces the stored precision of every run. Methods without any true positive are ranked last by every F-score and are
+removed, and methods with the same precision and recall are merged, which gives the sizes $n$ of
+\cref{tab:real}. The OpenML leaderboards have between 8{,}375 and 44{,}361 methods, which is large enough to
+compare the running time and memory of the closed form and the binary search on real data.
+
+\paragraph{Random leaderboards.} To go beyond the sizes of published leaderboards, we draw precision and recall
+from five distributions: independent and uniform, positively correlated, negatively correlated, five clusters,
+and a 1\% positive class with random true and false positive rates. The uniform leaderboards go from $n=16$ to
+$2^{22}\approx4.2$ million methods.
+
+\paragraph{Programs.} We compare two single-threaded programs, both written with NumPy: the closed form of Pi\'erard \emph{et al.}
+\cref{eq:median} (one row of crossing points at a time, then a linear-time selection of the median), and
+\cref{alg:search} with $\varepsilon=10^{-12}$ (40 steps; a bottom-up merge sort that merges all the blocks of one level at once).
+
+\paragraph{Machine.} All measurements were made on one machine: a laptop with an Intel Core i5-13500HX
+processor, with the experiments run in an Ubuntu 22.04.5 virtual machine given 2 logical CPUs and 3.8\,GiB of
+RAM, without swap and without GPU. We used Python 3.10.12 and NumPy 2.2.6, with BLAS and OpenMP limited to one
+thread. Each measurement runs in a fresh process. The time is measured with \texttt{time.perf\_counter} around
+the search only, and the memory is the increase of the peak resident set size of the process. We report the
+best of 5 runs when a run takes less than 2\,s, of 3 runs below 20\,s, and a single run otherwise. A run is
+stopped when it asks for more than 3\,GB of memory or takes more than 120\,s.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/scaling.pdf}
+\caption{Time (a) and extra peak memory (b) to find the balanced F-score ranking, against the number of methods
+$n$. Lines: uniform random leaderboards. Markers: the eleven published leaderboards. A cross
+marks the first size that a program could not finish. Slopes are fitted on the log-log curves for $n\ge2048$;
+dotted lines show $n^2$ and $n\log n$ growth.}
+\label{fig:scaling}
+\end{figure*}
+
+\subsection{Running time and memory}
+
+\Cref{fig:scaling} and \cref{tab:synthetic} show the time and memory of the two programs. Fitting a line to the
+log-log curves for $n\ge2048$ gives a slope of 1.94 for the closed form and 1.09 for the binary search, as expected
+from $\Oh(n^2)$ and $\Oh(n\log n)$. The memory of the closed form grows with the number $K$ of conflicting pairs: it
+uses 518\,MB at $n=16{,}384$ and 2.0\,GB at $n=32{,}768$, and it runs out of memory at $n=46{,}341$. The binary
+search finished every size up to $2^{22}=4{,}194{,}304$ methods, the largest one in 75\,s with 196\,MB. The published
+leaderboards lie on the same curves. On electricity ($n=44{,}361$, $K=260$ million), the closed form takes 5.1\,s
+and 2.0\,GB, and the binary search 0.40\,s and 22\,MB.
+
+\begin{table*}[t]
+\centering
+\caption{Uniform random leaderboards: number of methods $n$, number of conflicting pairs $K$, time in seconds and
+extra peak memory in MB of the closed form and of the binary search, and speedup. Blue speedups: the binary search is faster, and the darker the blue, the larger the gain. ${<}1$: less than 1\,MB; o.o.m.:
+more than 3\,GB of memory; --: not run, since the closed form had already run out of memory at a smaller size.}
+\label{tab:synthetic}
+\small
+\setlength{\tabcolsep}{9pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+ & & \multicolumn{2}{c}{Closed form} & \multicolumn{2}{c}{Binary search} & \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+$n$ & $K$ & Time (s) & Memory (MB) & Time (s) & Memory (MB) & Speedup \\
+\midrule
+4{,}096 & 4.2\,M & 0.08 & 32 & 0.03 & ${<}1$ & \cellcolor{wintext!13}\textbf{2.5} \\
+16{,}384 & 67.8\,M & 1.29 & 518 & 0.14 & ${<}1$ & \cellcolor{wintext!28}\textbf{9.2} \\
+32{,}768 & 266.8\,M & 5.30 & 2{,}037 & 0.29 & 1 & \cellcolor{wintext!48}\textbf{18.6} \\
+46{,}341 & 536.2\,M & o.o.m. & o.o.m. & 0.48 & 3 & -- \\
+262{,}144 & $1.7\times10^{10}$ & -- & -- & 2.83 & 10 & -- \\
+1{,}048{,}576 & $2.8\times10^{11}$ & -- & -- & 13.63 & 40 & -- \\
+4{,}194{,}304 & $4.4\times10^{12}$ & -- & -- & 74.72 & 196 & -- \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+For small leaderboards the closed form is faster, because \cref{alg:search} always sorts
+the methods 40 times while the closed form has few pairs to handle. On CADA-RRE and the MOTChallenge leaderboards
+(at most 218 methods), the closed form takes at most 1.3\,ms and the binary search 1.8 to 4.5\,ms, so both costs
+are negligible at this scale. Both take the same time between $n=1{,}448$ and $n=2{,}048$. Beyond that, the gain grows about linearly
+with $n$: 9.2 at $n=16{,}384$ and 18.6 at $n=32{,}768$ on uniform leaderboards (\cref{tab:synthetic}). On the six OpenML leaderboards
+the binary search is 3.7 to 12.8 times faster than the closed form (\cref{tab:real}).
+
+\begin{table*}[t]
+\centering
+\caption{Published leaderboards: number of methods $n$, number of conflicting pairs $K$, balanced
+$\beta^\star$, time in seconds of the closed form and of the binary search, speedup, and whether the two
+rankings are identical. Blue speedups: the binary search is faster, and the darker the blue, the larger the gain.}
+\label{tab:real}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lrrrrrrc@{}}
+\toprule
+Leaderboard & $n$ & $K$ & $\beta^\star$ & Closed form (s) & Binary search (s) & Speedup & Same ranking \\
+\midrule
+CADA-RRE & 15 & 43 & 0.426 & 0.00022 & 0.0018 & 0.1 & yes \\
+MOT15 & 110 & 1807 & 0.484 & 0.00071 & 0.0035 & 0.2 & yes \\
+MOT16 & 177 & 7545 & 0.250 & 0.0011 & 0.0045 & 0.2 & yes \\
+MOT17 & 218 & 9746 & 0.291 & 0.0013 & 0.0045 & 0.3 & yes \\
+MOT20 & 114 & 2897 & 0.468 & 0.00074 & 0.0034 & 0.2 & yes \\
+adult & 8375 & 17.1\,M & 0.872 & 0.28 & 0.07 & \cellcolor{wintext!16}\textbf{3.7} & yes \\
+jm1 & 9208 & 31.8\,M & 0.371 & 0.42 & 0.08 & \cellcolor{wintext!19}\textbf{5.1} & yes \\
+bank & 18971 & 110.5\,M & 0.274 & 1.76 & 0.17 & \cellcolor{wintext!30}\textbf{10.3} & yes \\
+nomao & 19177 & 53.1\,M & 0.445 & 0.98 & 0.17 & \cellcolor{wintext!20}\textbf{5.8} & yes \\
+Magic & 31540 & 203.0\,M & 0.384 & 3.36 & 0.27 & \cellcolor{wintext!35}\textbf{12.4} & yes \\
+electricity & 44361 & 260.3\,M & 0.374 & 5.11 & 0.40 & \cellcolor{wintext!36}\textbf{12.8} & yes \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Correctness}
+
+On all eleven published leaderboards, the binary search returns exactly the ranking of the closed form: the
+ranking at a weight just after the median crossing point and the ranking at the weight found by
+\cref{alg:search} order no pair differently (\cref{tab:real}). The same holds for the $\lambda$-rankings with
+$\lambda=1/4$ and $3/4$, compared with the ranking just after the $\lceil\lambda K\rceil$-th crossing point, and
+for $\lambda\in\{1/4,1/2,3/4\}$ on 500 random leaderboards (100 per distribution, with 8 to 2{,}988 methods).
+\Cref{fig:count} shows the count $C(w)$ on MOT17 and the first steps of the search.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/count.pdf}
+\caption{MOT17 ($n=218$, $K=9{,}746$): disagreements of the $F_w$ ranking with the precision and the recall
+rankings. Circles show the first six steps of \cref{alg:search}, which start at $w=1/2$ ($F_1$) and approach
+the point where both counts equal $K/2$.}
+\label{fig:count}
+\end{figure}
+
+\paragraph{Precision of the search.} Changing $\varepsilon$ from $10^{-6}$ (20 steps) to $10^{-15}$ (50 steps)
+changes nothing on CADA-RRE and the MOTChallenge leaderboards. On the OpenML leaderboards, whose crossing points are
+much denser, $\varepsilon=10^{-6}$ stops above $\lceil K/2\rceil$ by up to 354 pairs (out of 260 million on
+electricity), and from $\varepsilon=10^{-9}$ (30 steps) on it is within 5 pairs of $\lceil K/2\rceil$ on all of them.
+
+\subsection{Limitations}
+\label{sec:limits}
+
+\paragraph{Small leaderboards.} Below about 2{,}000 methods the closed form is faster. Both run in a few
+milliseconds there, so the choice does not matter in practice.
+
+% ==========================================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+The F-score ranking halfway between the precision and recall rankings has a closed form whose evaluation costs
+time and memory of order $n^2$. We showed that the number of pairwise disagreements between the $F_\beta$ ranking
+and the precision ranking only grows with the recall weight and counts the swaps that have occurred, so the
+balanced ranking is where this number reaches half of its final value. A binary search on the recall weight,
+counting disagreements with merge sort, finds it in $\Oh(n\log n)$ time for a fixed numerical precision and with
+$\Oh(n)$ memory, and also returns rankings that give any chosen share of conflicting pairs to recall. On eleven
+published leaderboards it gives the same rankings as the closed form. On the six large ones it is 3.7 to 12.8 times
+faster, and on the largest it uses about 90 times less memory (22\,MB instead of 2\,GB). On the five small ones it is
+slightly slower, by less than 4\,ms. On uniform random leaderboards it handles 4.2 million methods, about 90 times
+the size at which the closed form runs out of memory on the same machine. This makes the balanced tradeoff practical
+for large evaluations, not only for small leaderboards.
+
+% ==========================================================================================
+{\small
+\begin{thebibliography}{99}\setlength{\itemsep}{0pt}
+
+\bibitem{bock2004} R.~K. Bock, A.~Chilingarian, M.~Gaug, F.~Hakl, T.~Hengstebeck, M.~Ji\v{r}ina, J.~Klaschka,
+E.~Kotr\v{c}, P.~Savick\'y, S.~Towers, A.~Vaiciulis, and W.~Wittek. Methods for multidimensional event
+classification: a case study using images from a Cherenkov gamma-ray telescope. \emph{Nuclear Instruments and
+Methods in Physics Research A}, 516(2--3):511--528, 2004.
+
+\bibitem{candillier2012} L.~Candillier and V.~Lemaire. Design and analysis of the Nomao challenge: Active
+learning in the real-world. In \emph{ALRA Workshop at ECML-PKDD}, 2012.
+
+\bibitem{christen2023} P.~Christen, D.~J. Hand, and N.~Kirielle. A review of the F-measure: Its history,
+properties, criticism, and alternatives. \emph{ACM Computing Surveys}, 56(3):1--24, 2023.
+
+\bibitem{cormen2009} T.~H. Cormen, C.~E. Leiserson, R.~L. Rivest, and C.~Stein. \emph{Introduction to
+Algorithms}. MIT Press, 3rd edition, 2009.
+
+\bibitem{dendorfer2021} P.~Dendorfer, A.~O\v{s}ep, A.~Milan, K.~Schindler, D.~Cremers, I.~Reid, S.~Roth,
+and L.~Leal-Taix\'e. MOTChallenge: A benchmark for single-camera multiple target tracking. \emph{International
+Journal of Computer Vision}, 129(4):845--881, 2021.
+
+\bibitem{ferri2009} C.~Ferri, J.~Hern\'andez-Orallo, and R.~Modroiu. An experimental comparison of
+performance measures for classification. \emph{Pattern Recognition Letters}, 30(1):27--38, 2009.
+
+\bibitem{flach2003} P.~A. Flach. The geometry of ROC space: Understanding machine learning metrics through
+ROC isometrics. In \emph{International Conference on Machine Learning (ICML)}, pages 194--201, 2003.
+
+\bibitem{goutte2005} C.~Goutte and E.~Gaussier. A probabilistic interpretation of precision, recall and
+F-score, with implication for evaluation. In \emph{European Conference on Information Retrieval (ECIR)},
+pages 345--359. Springer, 2005.
+
+\bibitem{harries1999} M.~Harries. Splice-2 comparative evaluation: Electricity pricing. Technical report,
+University of New South Wales, 1999.
+
+\bibitem{ivantsits2021} M.~Ivantsits, L.~Goubergrits, J.-M. Kuhnigk, M.~Huellebrand, J.~Br\"uning, T.~Kossen,
+B.~Pfahringer, J.~Schaller, A.~Spuler, T.~Kuehne, and A.~Hennemuth. Cerebral aneurysm detection and analysis
+challenge 2020 (CADA). In \emph{International Workshop on Cerebral Aneurysm Detection (CADA)}, pages 3--17.
+Springer, 2021.
+
+\bibitem{kendall1938} M.~G. Kendall. A new measure of rank correlation. \emph{Biometrika}, 30(1/2):81--93,
+1938.
+
+\bibitem{kohavi1996} R.~Kohavi. Scaling up the accuracy of naive-Bayes classifiers: A decision-tree hybrid. In
+\emph{International Conference on Knowledge Discovery and Data Mining (KDD)}, pages 202--207, 1996.
+
+\bibitem{moro2014} S.~Moro, P.~Cortez, and P.~Rita. A data-driven approach to predict the success of bank
+telemarketing. \emph{Decision Support Systems}, 62:22--31, 2014.
+
+\bibitem{pierard2026} S.~Pi\'erard, A.~Deli\`ege, and M.~Van Droogenbroeck. What is the optimal ranking
+score between precision and recall? We can always find it and it is rarely $F_1$. In \emph{IEEE/CVF
+Conference on Computer Vision and Pattern Recognition (CVPR)}, pages 9722--9731, 2026.
+
+\bibitem{powers2011} D.~M.~W. Powers. Evaluation: From precision, recall and F-measure to ROC,
+informedness, markedness \& correlation. \emph{Journal of Machine Learning Technologies}, 2(1):37--63,
+2011.
+
+\bibitem{promise2005} J.~Sayyad Shirabad and T.~J. Menzies. The PROMISE repository of software engineering
+databases. School of Information Technology and Engineering, University of Ottawa, 2005.
+
+\bibitem{sokolova2009} M.~Sokolova and G.~Lapalme. A systematic analysis of performance measures for
+classification tasks. \emph{Information Processing \& Management}, 45(4):427--437, 2009.
+
+\bibitem{vanrijsbergen1979} C.~J. van Rijsbergen. \emph{Information Retrieval}. Butterworths, 2nd edition,
+1979.
+
+\bibitem{vanschoren2014} J.~Vanschoren, J.~N. van Rijn, B.~Bischl, and L.~Torgo. OpenML: Networked science in
+machine learning. \emph{SIGKDD Explorations}, 15(2):49--60, 2014.
+
+\end{thebibliography}
+}
+
+\end{document}

@@ -1,0 +1,72 @@
+{
+ "name": "CADA-RRE",
+ "entries": 29,
+ "entries_with_tp": 23,
+ "n": 15,
+ "pairs": 105,
+ "pairs_tied_in_precision": 1,
+ "pairs_tied_in_recall": 7,
+ "K": 43,
+ "ours": {
+  "w": 0.15384615384664357,
+  "beta": 0.42640143271202297,
+  "C": 22,
+  "target": 22
+ },
+ "f1": {
+  "to_precision": 36,
+  "to_recall": 7
+ },
+ "precision_recall_kendall_tau": 0.18095238095238098,
+ "steps_T": {
+  "20": {
+   "w": 0.15384674072265625,
+   "C": 22
+  },
+  "25": {
+   "w": 0.15384617447853088,
+   "C": 22
+  },
+  "30": {
+   "w": 0.15384615398943424,
+   "C": 22
+  },
+  "35": {
+   "w": 0.15384615387301892,
+   "C": 22
+  },
+  "40": {
+   "w": 0.15384615384664357,
+   "C": 22
+  },
+  "45": {
+   "w": 0.1538461538461604,
+   "C": 22
+  },
+  "50": {
+   "w": 0.1538461538461542,
+   "C": 22
+  }
+ },
+ "lambda_0.25": {
+  "w": 0.08333333333393966,
+  "C": 14,
+  "target": 11,
+  "C_direct": 14,
+  "pairs_ordered_differently_from_direct": 0
+ },
+ "lambda_0.75": {
+  "w": 0.3653846153847553,
+  "C": 33,
+  "target": 33,
+  "C_direct": 33,
+  "pairs_ordered_differently_from_direct": 0
+ },
+ "closed_form_run": true,
+ "closed_form": {
+  "w": 0.15384615384615385,
+  "beta": 0.4264014327112209,
+  "C_just_after_median": 22,
+  "pairs_ordered_differently_from_ours": 0
+ }
+}

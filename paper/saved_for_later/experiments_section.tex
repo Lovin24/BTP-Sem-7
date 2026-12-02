@@ -1,0 +1,352 @@
+% Experiments section removed from the paper on 2026-10-15 (to be reworked later).
+% NOTE: still uses the OLD notation (Pr, Re, A, B, m, b, \Oc) and refers to figures
+% reproduced from the base paper (fig:sets, fig:cada) that must NOT be reused.
+% Also includes the CADA-RRE ties numbers that were in the old Ties subsection.
+
+\section{Experiments}
+\label{sec:experiments}
+
+\subsection{Setup}
+
+\paragraph{Hardware and software.} All experiments, for both the authors' code and ours, were run on the same
+laptop, equipped with a 13th generation Intel Core i5-13500HX processor (14 cores, 6 performance and 8 efficient,
+20 threads, up to 4.7\,GHz, 24\,MB cache) and running Windows. The programs ran inside an Ubuntu 22.04.5 LTS
+virtual machine (Microsoft hypervisor, Linux kernel 6.8) that had 2 virtual CPUs and 3.8\,GiB of memory, with
+Python~3.10.12, NumPy~2.2.6 and SciPy~1.15.3. All programs are single-threaded. Each timing runs in a new
+process; it is the best of 3 runs for $n\le3000$ (5 runs on CDnet) and a single run above. Memory is the
+increase of the peak resident memory of the process during the computation.
+
+\paragraph{Programs compared.}
+(1)~\emph{Authors' code}: the functions of the public notebook of~\cite{pierard2026}, copied without changes
+except for removing printing: removal of duplicate performances, tie breaking, swap values computed in a double
+Python loop into an $n\times n$ matrix, sorting, and median.
+(2)~\emph{Closed form, NumPy}: our rewrite of \cref{eq:theta,eq:closedform} that computes one row of swap
+values at a time with NumPy and keeps only the valid ones. It is the fastest quadratic version we could write
+and is included to make the comparison fair.
+(3)~\emph{Binary search, Python}: \cref{alg:bisection} with a merge sort written in plain Python.
+(4)~\emph{Binary search, NumPy}: \cref{alg:bisection} with a merge sort written with NumPy array operations.
+This is our main version. Programs (2) to (4) remove duplicates in linear time with a hash set; the result is
+the same as with the authors' quadratic loop.
+
+\paragraph{Data.} We use every data set of~\cite{pierard2026}. \emph{CADA-RRE}~\cite{ivantsits2021}: 29 teams
+tested on 30 aneurysms, giving 16 distinct $(\Prec,\Rec)$ pairs. \emph{CDnet 2014}~\cite{wang2014}: we
+downloaded the confusion matrices (TP, FP, FN, TN) of all 56 methods listed today on changedetection.net for all
+53 videos. As a check, we verified that within each video all 56 methods have exactly the same number of
+positive pixels and of pixels in total. \emph{Synthetic sets}: the five sets of~\cite{pierard2026} shown in
+\cref{fig:sets}: $\Pi_1$ (all performances, Dirichlet$(1,1,1,1)$), $\Pi_2$ (fixed $\PTN$, here $\PTN=0$),
+$\Pi_3$ (fixed priors, uniform in ROC space), $\Pi_4$ (fixed priors, above the diagonal) and $\Pi_5$ (fixed
+priors, $\FPR$ uniform in $[0,\pi_+]$ and $\TPR$ uniform in $[\pi_+,1]$). All random seeds are fixed.
+
+\paragraph{Same ranking.} To check that two programs give the same ranking, we count the pairs of methods that
+the two returned $F_\beta$ scores put in opposite order; ``same ranking'' means that this count is zero.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[page=6,trim=58 610 62 68,clip,width=0.86\textwidth]{figures/pierard2026.pdf}
+\caption{The synthetic sets of performances, reproduced from~\cite{pierard2026}. (a) All performances form a
+tetrahedron. (b) Fixed $\PTN$: triangles. (c) Fixed priors: rectangles, \ie uniform in ROC space. (d) Fixed
+priors, above no-skill: right triangles. (e) Fixed priors, close to the oracle: squares.}
+\label{fig:sets}
+\end{figure*}
+
+\subsection{CADA-RRE}
+
+We recomputed the analysis of~\cite{pierard2026} from the raw leaderboard and obtained the same 44 rankings,
+the same PCA variance (93.57\%) and the same optimum $\beta^\star=0.4264$, \ie $b^\star=0.1538$
+(\cref{fig:cada}). \Cref{fig:bisection} shows the binary search on this leaderboard. The first step, at $F_1$,
+finds $A=38$ and $B=5$, which already shows that $F_1$ is very close to the recall ranking. The next steps at
+$b=0.25$, $0.125$, $0.1875$ and $0.15625$ find $A=29$, $17$, $25$ and $22$. After 40 steps the search returns
+$\beta=0.42640$, equal to the authors' value to 12 digits. \Cref{tab:cada} compares the scores studied
+in~\cite{pierard2026}. Both the authors' code and our search give $A=22$ and $B=21$, the best split possible for $m=43$, and the
+maximal value $\Oc=0.9884$ given by \cref{eq:degree}. The authors' code lands exactly on a swap value, where one pair is tied; we score that pair strictly, as our search does, so both programs are compared on the same footing.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/bisection.pdf}
+\caption{\Cref{alg:bisection} on CADA-RRE. $A(b)$ and $B(b)=m-A(b)$ are step functions that only go up and only
+go down (\cref{eq:counting}). The triangles mark the first four steps. The search only needs to know whether
+$A(b)$ is above or below $m/2$, and stops at $b^\star=0.1538$ ($\beta^\star=0.4264$).}
+\label{fig:bisection}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Scores on CADA-RRE ($m=43$ disputed pairs out of 120). $A$: disagreements with precision; $B$:
+disagreements with recall; $\Oc$: degree of optimality. Both programs give the same $\beta$ and the same
+ranking. Because $m$ is odd, no strict ranking can have $A=B$, and $1-1/(2m)=0.988$ is the best possible value.
+(Evaluated at the exact median, one pair is tied; counting it as half a disagreement gives $A=B=21.5$ and
+$\Oc=1$, but the tie is only a rounding effect.)}
+\label{tab:cada}
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Score & $\beta$ & $A$ & $B$ & $\Oc$ \\
+\midrule
+$F_1$ & 1.000 & 38 & 5 & 0.616 \\
+$\SIF$ ($\beta^2=\pi_-/\pi_+$) & 1.314 & 42 & 1 & 0.523 \\
+Heuristic of~\cite{pierard2026} & 0.789 & 34 & 9 & 0.709 \\
+Authors' code (\cref{eq:closedform}) & 0.4264 & 22 & 21 & 0.988 \\
+Our binary search & 0.4264 & 22 & 21 & 0.988 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{CDnet 2014}
+
+\Cref{sec:background} recalls the real-data study of~\cite{pierard2026}: about 60 background-subtraction
+methods on each of the 53 videos of CDnet 2014. We ran the authors' code and our binary search on each of the 53
+videos, with all 56 methods available today (52 to 55 distinct performances per video after duplicates are
+merged). \Cref{tab:cdnet} compares the results with the values reported in~\cite{pierard2026}.
+
+\paragraph{Same ranking.} The two programs gave the same ranking on 52 of the 53 videos (0 pairs in opposite
+order); their $\beta^\star$ differ by at most 1\%, which only reflects where each program picks its point inside
+the same optimal interval. On the last video (tunnelExit\_0\_35fps), $m=543$ is odd, so the authors' $\beta^\star$
+falls exactly on a swap point. At that point the two methods of this pair have the same $F_\beta$ up to rounding
+error, and the computer ordered them as precision does, while our search places them as recall does. The
+rankings therefore differ by this single pair, and both reach the best possible degree of optimality
+$1-1/(2m)=0.9991$. On all 53 videos our ranking has $A=\lceil m/2\rceil$.
+
+\paragraph{Comparison with the original study.} All the statistics of~\cite{pierard2026} are recovered closely
+(\cref{tab:cdnet}), although the method list has changed slightly since that study. In particular, the optimal
+$\beta$ lies in $[0.5,2]$ for exactly 35 of the 53 videos in both studies, the degree of optimality of $F_1$ is
+78\% on average and drops to about 52\% on the worst video, and the heuristic of~\cite{pierard2026} predicts the
+optimal $b$ with a Pearson correlation of $0.909$ (0.913 in~\cite{pierard2026}).
+
+\paragraph{Time.} With only about 54 methods per video, both programs are very fast: the median time per video is
+1.2\,ms for the authors' code and 2.7\,ms for ours, and all 53 videos take 74\,ms and 158\,ms in total. For such
+small leaderboards the closed form remains the simplest choice; the gain of the binary search appears for larger
+$n$ (\cref{sec:timing}).
+
+\begin{table}[t]
+\centering
+\caption{CDnet 2014: values reported in~\cite{pierard2026} and values we recomputed with the authors' code and
+with our binary search (the two give the same values). Ranges are over the 53 videos; ``mean'' is the average.}
+\label{tab:cdnet}
+\small
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Quantity & Reported in~\cite{pierard2026} & Recomputed \\
+\midrule
+Methods per video & about 60 & 56 \\
+$\tau(\Prec;\Rec)$ & $[-0.31,\ 0.65]$ & $[-0.34,\ 0.64]$ \\
+Optimal $\beta^\star$ & $[0.29,\ 22.79]$ & $[0.29,\ 24.5]$ \\
+Videos with $\beta^\star\in[0.5,2]$ & 35 of 53 & 35 of 53 \\
+$\Oc$ of $F_1$, mean & 78.44\% & 77.91\% \\
+$\Oc$ of $F_1$, range & $[52.23,\ 100]\%$ & $[51.83,\ 100]\%$ \\
+$\Oc$ of $\SIF$, mean & 56.71\% & 56.53\% \\
+$\Oc$ of heuristic, mean & 89.53\% & 89.25\% \\
+Pairs on which $\Prec$, $\Rec$ agree & 61.98\% & 60.66\% \\
+Correlation of heuristic with $b^\star$ & 0.913 & 0.909 \\
+$\beta^\star$ on blizzard & 0.463 & 0.460 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Synthetic case studies}
+
+For each synthetic set of~\cite{pierard2026}, we drew a sample of $n=3000$ performances and ran both programs on
+it, then drew a sample of $n=2\times10^5$ performances and ran only our search, since the authors' code would need
+an $n\times n$ matrix of 298\,GiB for it. \Cref{tab:synthetic} lists the results. On all 8 samples of size 3000,
+the two programs returned the same $\beta^\star$ to six digits and the same ranking, and ours was 70 to 85 times
+faster (0.05--0.06\,s against 3.8--4.3\,s). On the large samples, our $\beta^\star$ matches the analytical value of
+the original study within 0.2\% in every case where one is known, \ie $\beta^\star=1$ for $\Pi_1$ and $\Pi_2$ and
+\cref{eq:ell} with $\ell=0.61585$ ($\Pi_3$) or $\ell=0.48$ ($\Pi_4$).
+
+The large samples also reproduce the correlations of~\cite{pierard2026}: $\tau(\Prec;\Rec)=0.334$ for $\Pi_1$ and
+$\Pi_2$ (paper: $1/3$), with $\tau(\Prec;F_1)=\tau(F_1;\Rec)=0.667$ (paper: $2/3$); $\tau(\Prec;\Rec)=0.50$ for
+$\Pi_3$ (paper: $1/2$); and $0.00$ for $\Pi_4$ (paper: 0). At $\pi_+=0.5$, where $F_1$ and $\SIF$ coincide, the
+degree of optimality of $F_1$ is 88.69\% for $\Pi_3$ and 83.33\% for $\Pi_4$, against $\log(4)-1/2=88.63\%$ and
+$5/6=83.33\%$ in~\cite{pierard2026}.
+
+\begin{table*}[t]
+\centering
+\caption{Synthetic case studies of~\cite{pierard2026}. Middle columns: both programs on the same sample of 3000
+performances (``same ranking'': 0 pairs in opposite order). Right columns: our search on $2\times10^5$
+performances, compared with the analytical $\beta^\star$ of~\cite{pierard2026} where one exists ($\Pi_5$ only has a
+numerical curve, Fig.~5f of~\cite{pierard2026}).}
+\label{tab:synthetic}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+& \multicolumn{4}{c}{$n=3000$, same sample for both programs} & \multicolumn{2}{c}{$n=2\times10^5$} \\
+\cmidrule(lr){2-5}\cmidrule(l){6-7}
+Set & $\beta^\star$, authors' code & $\beta^\star$, ours & Same ranking & Time, authors' / ours &
+$\beta^\star$, ours & $\beta^\star$, analytical~\cite{pierard2026} \\
+\midrule
+$\Pi_1$ & 0.9677 & 0.9677 & yes & 4.32\,s / 0.061\,s & 1.0006 & 1 \\
+$\Pi_2$ ($\PTN=0$) & 1.0117 & 1.0117 & yes & 4.16\,s / 0.049\,s & 0.9982 & 1 \\
+$\Pi_3$, $\pi_+=0.1$ & 2.3510 & 2.3510 & yes & 3.80\,s / 0.049\,s & 2.3561 & 2.3543 \\
+$\Pi_3$, $\pi_+=0.5$ & 0.7997 & 0.7997 & yes & 4.01\,s / 0.055\,s & 0.7858 & 0.7848 \\
+$\Pi_4$, $\pi_+=0.1$ & 2.1097 & 2.1097 & yes & 4.14\,s / 0.059\,s & 2.0802 & 2.0785 \\
+$\Pi_4$, $\pi_+=0.5$ & 0.6953 & 0.6953 & yes & 3.80\,s / 0.054\,s & 0.6919 & 0.6928 \\
+$\Pi_5$, $\pi_+=0.1$ & 0.7664 & 0.7664 & yes & 4.17\,s / 0.058\,s & 0.7789 & numerical only \\
+$\Pi_5$, $\pi_+=0.5$ & 0.8678 & 0.8678 & yes & 4.07\,s / 0.060\,s & 0.8685 & numerical only \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Correctness on random leaderboards}
+
+We also generated 1000 random leaderboards, 250 from each of $\Pi_1$, $\Pi_3$, $\Pi_4$ and $\Pi_5$ (with $\pi_+$
+uniform in $[0.05,0.95]$ for the last three), with $n$ uniform between 3 and 400; 996 of them have at least one
+disputed pair. For each one, we compared \cref{alg:bisection} with the full list of swap values
+(\cref{tab:exactness}). The binary search reached $A=\lceil m/2\rceil$ on all 996 leaderboards, gave exactly the
+same ranking as \cref{eq:closedform} in all 493 cases where $m$ is even, and returned the correct quantile for
+$\lambda\in\{0.1,0.25,0.75,0.9\}$ in all 3984 tests. No run needed more than 40 steps.
+
+\begin{table}[t]
+\centering
+\caption{Correctness of our binary search on random leaderboards ($3\le n\le400$). ``Optimal split'':
+$A=\lceil m/2\rceil$. ``Same ranking'': identical to \cref{eq:closedform} (cases where $m$ is even).
+``$\lambda$ tests'': correct $\lambda$-quantile for $\lambda\in\{0.1,0.25,0.75,0.9\}$.}
+\label{tab:exactness}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Set & Leaderboards & Optimal split & Same ranking & $\lambda$ tests \\
+\midrule
+$\Pi_1$ & 249 & 249/249 & 127/127 & 996/996 \\
+$\Pi_3$ & 249 & 249/249 & 118/118 & 996/996 \\
+$\Pi_4$ & 249 & 249/249 & 125/125 & 996/996 \\
+$\Pi_5$ & 249 & 249/249 & 123/123 & 996/996 \\
+\midrule
+Total & 996 & 996/996 & 493/493 & 3984/3984 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Running time and memory}
+\label{sec:timing}
+
+To measure how the cost grows with $n$, we generated leaderboards from $\Pi_1$ with $n$ from 16 to $10^6$ and ran
+the four programs on each (\cref{fig:runtime}, \cref{tab:time,tab:memory}). Each program was run up to the
+largest $n$ it could handle on our machine. In every case where two programs ran on the same leaderboard, they
+gave the same ranking (0 pairs in opposite order), and our search always reached $A=\lceil m/2\rceil$.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/runtime.pdf}
+\caption{Time (a) and extra peak memory (b) needed to find the optimal $\beta$ on leaderboards from $\Pi_1$,
+measured on the same laptop for all programs. The gray lines in (a) show $n^2$ and $n\log n$ growth. The dashed
+line in (b) is the memory available to the experiments.}
+\label{fig:runtime}
+\end{figure*}
+
+\begin{table*}[t]
+\centering
+\caption{Time in seconds to find the optimal $\beta$ on a leaderboard of $n$ methods drawn from $\Pi_1$; $m$ is the
+number of disputed pairs (the number of swap values the closed form must compute). ``Same ranking'': the ranking
+of our result compared with that of the authors' code (or, where the authors' code cannot run, with the NumPy
+closed form; $^\dagger$with the Python version of our search). ``Not possible'': the program needs more than the
+3.8\,GiB of memory available.}
+\label{tab:time}
+\small
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}rrccccc@{}}
+\toprule
+$n$ & $m$ & \shortstack{Authors'\\code} & \shortstack{Closed form\\(NumPy)} & \shortstack{Binary search\\(Python)} & \shortstack{Binary search\\(NumPy, ours)} & \shortstack{Same\\ranking} \\
+\midrule
+$1\,000$ & $1.6\times10^{5}$ & 0.406 & 0.009 & 0.059 & 0.016 & yes \\
+$3\,000$ & $1.5\times10^{6}$ & 3.681 & 0.055 & 0.208 & 0.057 & yes \\
+$10\,000$ & $1.7\times10^{7}$ & 43.59 & 0.953 & 0.964 & 0.200 & yes \\
+$20\,000$ & $6.6\times10^{7}$ & not possible & 2.371 & 1.819 & 0.424 & yes \\
+$30\,000$ & $1.5\times10^{8}$ & not possible & 5.800 & 3.104 & 0.740 & yes \\
+$100\,000$ & $1.7\times10^{9}$ & not possible & not possible & 11.82 & 3.373 & yes$^\dagger$ \\
+$300\,000$ & $1.5\times10^{10}$ & not possible & not possible & not run & 11.93 & -- \\
+$1\,000\,000$ & $1.7\times10^{11}$ & not possible & not possible & not run & 45.66 & -- \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[t]
+\centering
+\caption{Extra peak memory in MiB for the same runs as \cref{tab:time}.}
+\label{tab:memory}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}rccc@{}}
+\toprule
+$n$ & \shortstack{Authors'\\code} & \shortstack{Closed form\\(NumPy)} & \shortstack{Binary search\\(NumPy, ours)} \\
+\midrule
+$1\,000$ & 24.4 & 12.1 & 0.5 \\
+$3\,000$ & 167.1 & 36.3 & 0.9 \\
+$10\,000$ & 1\,526.1 & 387.4 & 2.6 \\
+$20\,000$ & not possible & 1\,524.9 & 6.8 \\
+$30\,000$ & not possible & 3\,413.8 & 8.1 \\
+$100\,000$ & not possible & not possible & 23.0 \\
+$1\,000\,000$ & not possible & not possible & 239.6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Speed.} The authors' code is faster only for the smallest leaderboards: at $n=16$ it takes 0.2\,ms and
+our search 2.0\,ms, and the two are equal at about $n=100$. After that the gap grows quickly: our search is 65
+times faster at $n=3000$ and 218 times faster at $n=10^4$ (43.6\,s against 0.20\,s). The NumPy closed form runs
+its inner loop in compiled code and is a much stronger baseline; our search catches up with it at about $n=3000$,
+is 4.8 times faster at $n=10^4$ and 7.8 times faster at $n=3\times10^4$. Even the plain Python version of our
+search is faster than the NumPy closed form from $n=2\times10^4$.
+
+\paragraph{Growth.} Between $n=10^3$ and $10^4$ the time of the authors' code grows like $n^{2.03}$, and between
+$3\times10^3$ and $3\times10^4$ that of the NumPy closed form also grows like $n^{2.03}$, as expected for
+quadratic methods. Our search grows like $n^{1.18}$ between $10^4$ and $10^6$, which fits $n\log n$.
+
+\paragraph{Memory.} The authors' code stores an $n\times n$ matrix and used 1.5\,GiB at $n=10^4$; at $n=2\times10^4$
+this matrix alone would take 3.0\,GiB, and its copy as much again, which does not fit in the 3.8\,GiB available.
+The NumPy closed form used 3.3\,GiB at $n=3\times10^4$, close to the limit. Our search used 2.6\,MiB at $n=10^4$,
+8.1\,MiB at $n=3\times10^4$ and 240\,MiB at $n=10^6$, growing linearly with $n$.
+
+\subsection{Recomputing the constants of the original study}
+
+The large-sample results of \cref{tab:synthetic} use only two priors per set. To follow the full curves
+of~\cite{pierard2026} (their Figs.~5c and 5f), we drew $2\times10^5$ performances for each of 11 priors between 0.05
+and 0.95 and each of $\Pi_3$, $\Pi_4$ and $\Pi_5$, and ran \cref{alg:bisection} on each sample, which took about
+8\,s per sample (\cref{fig:priors}). Each of these samples has between $5\times10^9$ and $10^{10}$ swap values, so
+the closed form cannot be used here. Over the 11 priors, the estimated $\ell$ of \cref{eq:ell} is $0.6163\pm0.0022$
+for $\Pi_3$ (analytical value $0.61585$) and $0.4808\pm0.0017$ for $\Pi_4$ (analytical value $0.48$); the means
+differ from the analytical values by less than $0.2\%$. One run with $10^6$ performances from $\Pi_3$ at
+$\pi_+=0.1$ gives $\ell=0.6178$ in 50\,s. For $\Pi_5$, the estimated $\beta^\star$ rises from $0.776$ at
+$\pi_+=0.05$ to $0.988$ at $\pi_+=0.95$, which matches the observation of~\cite{pierard2026} that it increases
+from about 0.8 to 1. Neither $F_1$ nor $\SIF$ follows this curve.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/priors.pdf}
+\caption{Optimal $b^\star$ against the positive prior. Markers: our binary search on samples of $2\times10^5$
+performances. Lines: analytical results of~\cite{pierard2026}.}
+\label{fig:priors}
+\end{figure}
+
+\subsection{Choosing \texorpdfstring{$\lambda$}{lambda}}
+
+\Cref{fig:lambda} shows the $\lambda$-tradeoffs on CADA-RRE. The ranking changes in a predictable way:
+$\lambda=0.25$ gives $\beta=0.302$ and keeps the high-precision method M12 in second place, $\lambda=0.5$ gives the
+optimum $\beta=0.426$ with M12 seventh, $\lambda=0.75$ gives $\beta=0.759$ with M12 eleventh, and $\lambda=1$
+gives $\beta=1.508$, the smallest $\beta$ that reproduces the recall ranking, which is also the value reported
+in~\cite{pierard2026}. Unlike $\beta$, the meaning of $\lambda$ is the same for every leaderboard; on CADA-RRE,
+$F_1$ corresponds to $\lambda=38/43\approx0.88$.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/lambda.pdf}
+\caption{Rank of each CADA-RRE method for the $\lambda$-tradeoff, $\lambda\in[0,1]$, each computed with our binary
+search. The shaded bar marks the optimal ranking ($\lambda=1/2$).}
+\label{fig:lambda}
+\end{figure}
+
+
+% ---- From old Sec. 6 (Ties), CADA-RRE numbers ----
+\subsection{Ties}
+\label{sec:ties}
+
+On small test sets, precision and recall take few different values and ties are common. We re-analysed
+CADA-RRE with exact fractions and without the tie-breaking perturbation, counting a pair tied in only one score
+as half a disagreement~\cite{kendall1945}. We find 1 pair tied in $\Prec$, 7 pairs tied in $\Rec$ and
+$\D(\Prec,\Rec)=47$. \Cref{eq:closedform} then gives $\beta^2=2/11$, with 21 disagreements with $\Prec$ against
+26 with $\Rec$, while a perfect split of 23.5 and 23.5 is reached at $\beta^2=7/33$, where two pairs swap at the
+same time. With ties, the median of the swap values is therefore no longer guaranteed to be optimal, and our
+search, which assumes distinct swap points, has the same limitation.
+

@@ -1,0 +1,29 @@
+% Figures removed from the paper on 2026-10-15, to be added back later.
+% Needs \usepackage{graphicx}. Figure 1 goes before Sec. 5.3, Figure 2 before the Proposition in Sec. 6.2.
+% Regenerate the PDFs with make_figures.py.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/monotone.pdf}
+\caption{How the F-score ranking moves from precision to recall, on a small example with $n=7$ classifiers
+($c_1,\dots,c_7$, numbered by decreasing precision) and $K=12$ conflicting pairs. The bottom axis is the recall
+weight $w$; the top axis marks precision ($w=0$), $F_{0.5}$, $F_1$, $F_2$ and recall ($w=1$). (a)~The F-score of
+each classifier as $w$ grows. Each white dot is a swap: two classifiers exchange their places in the ranking.
+Every conflicting pair swaps exactly once (gray vertical lines), and no other pair ever swaps. (b)~The number of
+pairwise disagreements of the F-score ranking with the precision ranking (solid blue) and with the recall
+ranking (dashed orange). Each swap moves one disagreement from one curve to the other, so the blue curve only
+goes up and the orange curve only goes down. They meet at $K/2$, in the green band, which is the balanced
+ranking. The common choice $F_1$ is far from it here: 10 disagreements with precision against 2 with recall.}
+\label{fig:monotone}
+\end{figure*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/search.pdf}
+\caption{The binary search of \cref{alg:search} on the example of \cref{fig:monotone}. Each row is one
+step. The algorithm tests the midpoint $w$ of the current interval (black tick), counts the disagreements $C$ with
+the precision ranking, and keeps the left half if $C\ge K/2$ (the balanced ranking is at or before $w$) or the
+right half otherwise. The kept half (dark blue) always touches the green band of balanced rankings, and its
+length halves at every step.}
+\label{fig:search}
+\end{figure}
